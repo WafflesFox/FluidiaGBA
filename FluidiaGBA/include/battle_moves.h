@@ -161,7 +161,7 @@ namespace battle
     // opponent if they are in front. It ends the moment it hits.
     constexpr Move aqua_jet = Move("Aqua Jet", 34, ANIM_JET_SIDE)
         .once_per_jump()
-        .dash(Drive().frames(8, 23).speed(fp(5.5), 0).steer(30).stops_on_hit())
+        .dash(Drive().frames(8, 23).speed(fp(7.0), 0).steer(30).stops_on_hit())
         .hit(Hitbox().frames(8, 23)
                      .at(2, 13).size(22, 22)
                      .dmg(7).launch(fp(3.0), fp(-2.5)).stun(20));
@@ -329,7 +329,7 @@ namespace battle
         Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(30).labeled("NOOB"),
         Shot().dmg(0).fly(fp(1.0), 60).size(22, 10).spawn(12, 16).stun(35).labeled("TRASH"),
         Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(40).labeled("IDIOT"),
-        Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(50).labeled("BOZO"),
+        Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(50).labeled("FAGGOT"),
         Shot().dmg(0).fly(fp(1.0), 60).size(24, 10).spawn(12, 16).stun(60).labeled("CRINGE"),
     };
     constexpr Move insult = Move("Insult", 26, ANIM_SHOOT)

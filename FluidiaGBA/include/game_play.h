@@ -156,6 +156,15 @@ namespace
                 if(ev & battle::EV_SMASH){sfx(5);}
                 if(ev & battle::EV_GRAB){sfx(16);}
                 if(ev & battle::EV_MINING){sfx(17);}
+                if(ev & battle::EV_EAT){sfx(23);}
+                if(ev & battle::EV_SHIELD_ON){sfx(12);}
+                // if(ev & battle::EV_SHIELD_OFF){sfx(14);}
+                if(ev & battle::EV_DEFLECT){sfx(24);}
+                if(ev & battle::EV_CHARGED){sfx(20);}
+                if(ev & battle::EV_ELECTRIC_S){sfx(25);}
+                if(ev & battle::EV_ELECTRIC_M){sfx(26);}
+                if(ev & battle::EV_ELECTRIC_H){sfx(27);}
+                if(ev & battle::EV_FS_HIT){sfx(6);}
 
                 if(!battle_ui.active())                                 // it just ended: the black blocks cover the screen again
                 {

@@ -42,6 +42,7 @@ namespace battle
         const bn::sprite_item* platform_item = nullptr;   // nullptr = the default wood platform
         const bn::affine_bg_item* top_item = nullptr;   // the picture on top of the 3D ground (nullptr = flat 2D stage)
         bool top_warps = true;
+        int top_stretch = 1;
     };
 
     // ---- things main.cpp can react to (sound effects) ----
@@ -61,6 +62,16 @@ namespace battle
         EV_FINAL_SMASH = 1 << 11,
         EV_MINING = 1 << 12,
         EV_GRAB = 1 << 13,
+        EV_EAT = 1 << 14,
+        EV_SHIELD_ON = 1 << 15,
+        EV_SHIELD_OFF = 1 << 16,
+        EV_DEFLECT = 1 << 17,
+        EV_CHARGED = 1 << 18,
+        EV_WATER_DASH = 1 << 19,
+        EV_ELECTRIC_S = 1 << 20,
+        EV_ELECTRIC_M = 1 << 21,
+        EV_ELECTRIC_H = 1 << 22,
+        EV_FS_HIT = 1 << 23,
     };
 }
 

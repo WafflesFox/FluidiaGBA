@@ -10,6 +10,7 @@
         void build_stage_bgs()
         {
             const StageDef& stage = *_stage;
+
             for(int i = 0; i < stage.layer_count; ++i)
             {
                 _bgs[i] = stage.layers[i].item->create_bg(0, 0);
@@ -19,13 +20,14 @@
             {
                 const int front = stage.geom.ground_y;
                 const int horizon = front - FLOOR_DEPTH;
+                _floor_stretch = stage.top_stretch < 1 ? 1 : stage.top_stretch;
 
                 for(int row = 0; row < bn::display::height(); ++row)
                 {
                     int d = row - horizon;
                     if(d < 1) { d = 1; }
-                    detail::floor_pa_buf[row] = int16_t(FLOOR_DEPTH * 256 / d);
-                    detail::floor_dy_buf[row] = FLOOR_FOCAL * FLOOR_DEPTH * 256 / d;
+                    detail::floor_pa_buf[row] = int16_t(FLOOR_DEPTH * 256 / d / _floor_stretch);
+                    detail::floor_dy_buf[row] = FLOOR_FOCAL * FLOOR_DEPTH * 256 / d / _floor_stretch;
                 }
 
                 _floor_bg = stage.top_item->create_bg(0, 0);
@@ -155,13 +157,23 @@
             if(e.dash)    { events |= EV_DASH; }
             if(e.absorb)  { events |= EV_ABSORB; }
             if(e.boom)    { events |= EV_BOOM; }
-            if(e.hit)     { events |= EV_HIT; }
-            if(e.hitsmash){ events |= EV_SMASH;}
+            if(e.electric > 0) { events |= (EV_ELECTRIC_S << (e.electric - 1)); }      // an electric hit replaces the punch sound
+            else
+            {
+                if(e.hit)     { events |= EV_HIT; }
+                if(e.hitsmash){ events |= EV_SMASH;}
+            }
             if(e.blocked) { events |= EV_BLOCKED; }
             if(e.jump)    { events |= EV_JUMP; }
             if(e.ko)      { events |= EV_KO; }
             if(e.mining)  { events |= EV_MINING;}
             if(e.grab)    { events |= EV_GRAB;}
+            if(e.eating)  { events |= EV_EAT; }
+            if(e.shield_on)  { events |= EV_SHIELD_ON; }
+            if(e.shield_off) { events |= EV_SHIELD_OFF; }
+            if(e.deflect) { events |= EV_DEFLECT; }
+            if(e.charged) { events |= EV_CHARGED; }
+            if(e.water)   { events |= EV_WATER_DASH; }
             if(e.final_smash_start) { events |= EV_FINAL_SMASH; }
         }
 

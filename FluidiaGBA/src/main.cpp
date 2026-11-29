@@ -1,4 +1,4 @@
-#define GAME_VER "0.5.2a"
+#define GAME_VER "0.5.3a"
 #include "bn_core.h"
 #include "bn_color.h"
 #include "bn_bg_palettes.h"
@@ -31,6 +31,7 @@
 #include "bn_sprite_items_umbreon.h"
 #include "bn_sprite_items_harue.h"
 #include "bn_sprite_items_harueslice_sword.h"
+#include "bn_sprite_items_dain.h"
 
 #include "bn_sprite_items_black_block.h"   // solid black 64x64, used by the screen transition
 #include "phone.h"
@@ -57,6 +58,7 @@
 #include "bn_affine_bg_items_battle_top_grass.h"
 #include "bn_affine_bg_items_battle_top_wood.h"
 #include "bn_affine_bg_items_battle_top_wood_wide.h"
+#include "bn_affine_bg_items_demo_battle_top_wood.h"
 #include "bn_regular_bg_items_battle_backdrop_16.h"
 
 #include "game_common.h"

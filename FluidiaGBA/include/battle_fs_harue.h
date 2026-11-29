@@ -46,6 +46,7 @@
             _fs_vic->set_affine_mat(*_fs_vic_mat);
             _fs_vic->set_double_size_mode(bn::sprite_double_size_mode::ENABLED);
             _fs_vic->set_palette(*_fs_vic_pal);
+            _fs_vic->set_horizontal_flip(true);
 
             const int vic_hurt = safe_frame(*vic_def->sprite, pick_frame(ST_HURT, -1, 0), sheet_frame(DIR_RIGHT, false));
             const int tiles_per_frame = vic_def->sprite->tiles_item().tiles_count_per_graphic();

@@ -134,7 +134,7 @@
             if(t == 145)
             {
                 _fs_impact->set_visible(false);
-                events |= EV_ABSORB | EV_SMASH;
+                events |= EV_ABSORB | EV_EAT;
             }
 
             const int dt = t - 145;

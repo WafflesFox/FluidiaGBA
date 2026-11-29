@@ -273,7 +273,7 @@
         //         detail::floor_dx_buf[row] = cam_texels - detail::floor_pa_buf[row] * 120;   // 120 = half the screen width
         //     }
         // }
-        static constexpr int FLOOR_MAP_SHIFT_X = 128 * 256;   // the wide texture has its middle 128 px further right (24.8 fixed point)
+        static constexpr int FLOOR_MAP_SHIFT_X = 68 * 256;   // the carpet floor starts 68 map px in
 
         void update_floor_dx(bn::fixed cam)
         {
@@ -281,7 +281,9 @@
             const int cam_texels = cam.data() >> 4;
             for(int row = front - FLOOR_ROWS; row < front; ++row)
             {
-                detail::floor_dx_buf[row] = cam_texels - detail::floor_pa_buf[row] * 120 + FLOOR_MAP_SHIFT_X;
+                detail::floor_dx_buf[row] = cam_texels / _floor_stretch
+                                        - detail::floor_pa_buf[row] * 120
+                                        + FLOOR_MAP_SHIFT_X;
             }
         }
 

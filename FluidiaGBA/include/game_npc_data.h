@@ -153,6 +153,12 @@ namespace
         HAR_FOLLOW_Q, HAR_STOP_Y, HAR_STOP_N,
         HAR_FIGHT,
     };
+    enum DainNode
+    {
+        DAIN_START, DAIN_EXCITE, DAIN_GOOD,
+        DAIN_FOLLOW, DAIN_YES, DAIN_NO,
+        DAIN_FOLLOW_Q, DAIN_STOP_Y, DAIN_STOP_N,
+    };
 
     constexpr Choice snep_okay_choices[]   = { { "Yes", SNEP_OKAY_YES }, { "Not really", SNEP_OKAY_NO } };
     constexpr Choice snep_menu_choices[]   = { { "Follow me", SNEP_FOLLOW_Q }, {"Fight",SNEP_FIGHT},{ "Nothing", DLG_END } };
@@ -169,6 +175,9 @@ namespace
 
     constexpr Choice har_follow_choices[] = {{"Yes, Dad", HAR_YES}, {"Fight!", HAR_FIGHT}, {"Nah", HAR_NO}};
     constexpr Choice har_stop_choices[] = {{"Yeah..", HAR_STOP_Y}, {"Fight!", HAR_FIGHT}, {"Not yet.", HAR_STOP_N}};
+
+    constexpr Choice dain_follow_choices[] = {{"Yes, Dad", DAIN_YES},{"Nah", DAIN_NO}};
+    constexpr Choice dain_stop_choices[] = {{"Yeah..", DAIN_STOP_Y},{"Not yet.", DAIN_STOP_N}};
 
     constexpr DialogueNode snep_nodes[] =
     {
@@ -240,6 +249,17 @@ namespace
         say("That was fun.", DLG_END, ACT_STOP_FOLLOW, HAR_FOLLOW),
         say("Okie dokie then. Lead the way!"),
         say("Alright son, show me what you got!", DLG_END, ACT_BATTLE),
+    };
+    constexpr DialogueNode dain_nodes[]=
+    {
+        say("Hey Son, How are you? hm?", DAIN_EXCITE),
+        say("Just cooking up meal for us", DAIN_GOOD),
+        say("I cant wait to support you on your journey", DLG_END, ACT_NONE, DAIN_FOLLOW),
+        ask("Hm? follow you?", dain_follow_choices),
+        say("Mm okie, go", DLG_END, ACT_FOLLOW, DAIN_FOLLOW_Q),
+        say("Goodluck out there"),
+        ask("Is that all, Son?", dain_stop_choices),
+        say("That was fun.", DLG_END, ACT_STOP_FOLLOW, DAIN_FOLLOW),
     };
 }
 

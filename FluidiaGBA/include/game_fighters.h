@@ -31,7 +31,7 @@ namespace
         &bn::sprite_items::waffle,                                       // the overworld sprite sheet is reused
         {
             300,                                                         // max HP
-            battle::fp(2.0), battle::fp(0.6), battle::fp(0.2), battle::fp(0.35),   // walk speed, ground accel, air accel, friction
+            battle::fp(2.8), battle::fp(0.6), battle::fp(0.2), battle::fp(0.35),   // walk speed, ground accel, air accel, friction
             88, 88, 2,                                                   // jump power, double jump power, jumps (2 = a double jump)
             5, 112, 144,                                                 // gravity, fall speed, fast-fall speed
             14, 26,                                                      // hurtbox width and height, in pixels
@@ -48,7 +48,7 @@ namespace
         &bn::sprite_items::snep,
         {
             500,
-            battle::fp(1.5), battle::fp(0.5),battle::fp(0.5),battle::fp(0.2),
+            battle::fp(2.0), battle::fp(0.5),battle::fp(0.5),battle::fp(0.2),
             90,88,2,
             7,140,190,
             14,28,
@@ -65,11 +65,11 @@ namespace
         &bn::sprite_items::umbreon,
         {
             360,
-            battle::fp(1.3), battle::fp(0.7),battle::fp(0.5),battle::fp(0.4),
+            battle::fp(1.6), battle::fp(0.7),battle::fp(0.5),battle::fp(0.4),
             70,70,2,
             7,100,120,
             14,26,
-            0,
+            7,
             80,
             &battle::umb_moveset,
             100, 100, 100,
@@ -82,16 +82,18 @@ namespace
         "Harue",
         &bn::sprite_items::harue,
         {
-            690,
+            470,
             battle::fp(2.1), battle::fp(0.65), battle::fp(0.28), battle::fp(0.35),
             100, 0, 1,
             7, 125, 165,
             15, 28,
-            5,
+            20,
             75,
             &battle::har_moveset,
             100, 100, 100,
             &battle::har_fs_start,
+            false, // I forgor theres a crafting table boolean
+            true,
         }
     };
 

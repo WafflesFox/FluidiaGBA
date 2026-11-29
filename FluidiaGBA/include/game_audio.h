@@ -136,6 +136,33 @@ namespace
             case 18:
                 bn::sound_items::final_smash.play();
                 break;
+            case 19:
+                bn::sound_items::death.play();
+                break;
+            case 20:
+                bn::sound_items::charged.play();
+                break;
+            case 21:
+                bn::sound_items::magic_hit.play();
+                break;
+            case 22:
+                bn::sound_items::aqua_jet.play();
+                break;
+            case 23:
+                bn::sound_items::eat.play();
+                break;
+            case 24:
+                bn::sound_items::deflect.play();
+                break;
+            case 25:
+                bn::sound_items::electric_hit_s.play();
+                break;
+            case 26:
+                bn::sound_items::electric_hit_m.play();
+                break;
+            case 27:
+                bn::sound_items::electric_hit_h.play();
+                break;
             default:
                 bn::sound_items::meow.play();
                 break;

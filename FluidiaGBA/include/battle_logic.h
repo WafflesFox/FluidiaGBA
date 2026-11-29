@@ -59,7 +59,7 @@ namespace battle
     constexpr int POGO_RECOVERY = 10;           // frames of a move that are left after it bounced off somebody (pogo)
 
     // ---- Umbreon / Minecraft mechanics ----
-    constexpr int MAX_BLOCKS = 4;               // max air-placed blocks active at once
+    constexpr int MAX_BLOCKS = 16;               // max air-placed blocks active at once
     constexpr int MAX_TNT = 3;                  // max active TNT traps at once
     constexpr int BLOCK_W = 16;
     constexpr int BLOCK_H = 16;
@@ -359,6 +359,7 @@ namespace battle
         int magic_pct = 100;    // % of damage dealt by B moves (water gun, aqua jets...)
         const Move* final_smash_move = nullptr; // starter move launched when SELECT is pressed with full meter
         bool spawns_crafting_table = false;
+        bool electric_hits = false;             // true = this fighter's hits play the electric hit sounds (for immersion lol)
     };
 
     // A small bonus from a companion that follows you but does not fight (main.cpp turns NPC traits into one of these).
@@ -538,6 +539,13 @@ namespace battle
         bool final_smash_start = false;
         bool grab = false;
         bool mining = false;
+        bool eating = false;
+        bool deflect = false;
+        bool water = false;
+        bool shield_on = false;
+        bool shield_off = false;
+        bool charged = false;
+        int electric = 0;           // 1 = small, 2 = medium, 3 = heavy attack sound or something
     };
 
     // The computer's memory
@@ -590,6 +598,10 @@ namespace battle
         int winner = -1;            // -1 = still fighting, 0 = the player won, 1 = the opponent won
         int pending_final_smash = -1;
         int fs_slow_tick = 0;
+        bool fs_hit_slow = false;       // true during the slow motion after a Final Smash hit
+        bool defer_combo = false;       // true = an in-stage Final Smash waits for the slow motion
+        int pending_combo_atk = -1;
+        int pending_combo_vic = -1;
         int fs_freeze_timer = 0;
         int fs_freeze_user = -1;
         bool fs_combo_active = false;
@@ -728,6 +740,9 @@ namespace battle
             winner = -1;
             pending_final_smash = -1;
             fs_slow_tick = 0;
+            fs_hit_slow = false;
+            pending_combo_atk = -1;
+            pending_combo_vic = -1;
             fs_freeze_timer = 0;
             fs_freeze_user = -1;
             fs_combo_active = false;
@@ -835,7 +850,7 @@ namespace battle
 
             const int fs_user = active_fs_user();
             bool world_tick = true;
-            if(fs_user >= 0)
+            if(fs_user >= 0 && !fs_hit_slow)
             {
                 ++fs_slow_tick;
                 world_tick = (fs_slow_tick % 4) == 0;
@@ -1708,8 +1723,8 @@ namespace battle
             {
                 case 1: return kb * 108 / 100;
                 case 2: return kb * 116 / 100;
-                case 3: return kb * 125 / 100;
-                case 4: return kb * 138 / 100;
+                case 3: return kb * 130 / 100;
+                case 4: return kb * 220 / 100;
                 default: return kb;
             }
         }
@@ -1853,7 +1868,7 @@ namespace battle
                             p.move_frame = 0;
                             p.state = p.on_ground ? ST_IDLE : ST_AIR;
                             spawn_effect(FX_SPARK, p.x16, p.y16 - (s.body_h * FP) / 2, 14);
-                            ev.absorb = true;
+                            ev.charged = true;
                         }
                     }
                     if(p.on_ground) { p.vx = approach(p.vx, 0, s.friction); }
@@ -1944,7 +1959,7 @@ namespace battle
                     else { p.down_hold = 0; }
 
                     const bool can_guard = p.on_ground && !p.shield_locked && p.shield > 0;
-                    if(in.shield && can_guard)            { p.state = ST_SHIELD; }
+                    if(in.shield && can_guard)            { p.state = ST_SHIELD;}
                     else if(p.state == ST_SHIELD)         { p.state = ST_IDLE; }
                 }
                 steering = p.state != ST_SHIELD && p.state != ST_ATTACK;
@@ -2689,7 +2704,7 @@ namespace battle
             const int x16 = pr.x16;
             const int y16 = pr.y16;
             pr.active = false;
-            const Shot boom = Shot().of(PROJ_EXPLOSION).dmg(16).fly(0, 12).size(48, 38)
+            const Shot boom = Shot().of(PROJ_EXPLOSION).dmg(30).fly(0, 12).size(48, 38)
                                     .launch(fp(4.5), fp(-4.5)).stun(24).steal_proof().lingers().hurts_everyone();
             spawn_shot_at(owner, boom, x16, y16, 0, false);
             ev.boom = true;
@@ -3012,7 +3027,7 @@ namespace battle
                             break;
                         }
                     }
-
+                    if(sh.final_smash != FS_NONE && target.is_clone) { continue; }
                     if(overlaps(box, body))
                     {
                         int dir = sign_i(pr.vx);
@@ -3098,6 +3113,11 @@ namespace battle
                 Fighter& victim = f[ph.victim];
                 attacker.hit_done |= 1u << ph.index;
                 if(attacker.state == ST_GRABBED) { continue; }
+                if(attacker.move && attacker.move->final_smash != FS_NONE && victim.is_clone)
+                {
+                    attacker.hit_done &= ~(1u << ph.index);
+                    continue;
+                }
                 if(ph.stops_dash && attacker.state == ST_ATTACK) { attacker.drive_cut = true; }
 
                 if(ph.box.grab) { grab_connects(ph.attacker, ph.victim); continue; }
@@ -3107,12 +3127,6 @@ namespace battle
                                   ? ((same_team && attacker.move->ally_final_smash != FS_NONE)
                                      ? attacker.move->ally_final_smash : attacker.move->final_smash)
                                   : FS_NONE;
-                if(fs_id != FS_NONE && victim.is_clone)
-                {
-                    fs_id = FS_NONE;
-                    attacker.hit_done &= ~(1u << ph.index);  // slice through clone without wasting the FS swing
-                }
-
                 if(same_team && fs_id != FS_NONE)
                 {
                     if(pending_final_smash < 0)
@@ -3175,7 +3189,8 @@ namespace battle
                     }
                     if(attacker.move && attacker.move->in_stage_fs)
                     {
-                        begin_in_stage_fs(ph.attacker, ph.victim);
+                        if(defer_combo) { pending_combo_atk = ph.attacker; pending_combo_vic = ph.victim; }
+                        else { begin_in_stage_fs(ph.attacker, ph.victim); }
                         return;
                     }
                     if(pending_final_smash < 0)
@@ -3508,6 +3523,7 @@ namespace battle
             else
             {
                 if (dealt >= 10){ ev.hitsmash = true;} else {ev.hit = true;}
+                if(attacker && attacker->stats->electric_hits) { ev.electric = (dealt >= 10) ? 3 : ((dealt >= 6) ? 2 : 1); }
                 if (dealt >= 3 || damage == 0) {cancel_move(t);}                            // being hit interrupts whatever you were doing
                 t.state = ST_HURT;
                 t.timer = stun > 0 ? stun : HURT_FRAMES;

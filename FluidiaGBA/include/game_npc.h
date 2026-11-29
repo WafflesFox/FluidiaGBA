@@ -22,6 +22,7 @@ namespace
         { "Waffles:", &bn::sprite_items::waffle, MAP_WORLD, world::pixel_w/2 + 50, world::pixel_h/2 + 10, 90 * T, TRAIT_PLAYFUL | TRAIT_INTROVERT, fox_nodes, FOX_CLONE, &waffle_fighter},
         { "Umbreon:", &bn::sprite_items::umbreon, MAP_WORLD2, world::pixel_w/2 + 50, world::pixel_h/2 + 30, 30 * T, TRAIT_LAZY | TRAIT_WALKER, umb_nodes, UMB_START, &umb_fighter},
         { "Harue: ", &bn::sprite_items::harue, MAP_HOUSE, 5*T, 7*T, 10*T, TRAIT_EXTROVERT, harue_nodes, HAR_START, &har_fighter },
+        { "Dain: ", &bn::sprite_items::dain, MAP_HOUSE, 7*T, 8*T, 10*T, TRAIT_INTROVERT, dain_nodes, DAIN_START},
     };
     constexpr int npc_count = sizeof(npc_defs) / sizeof(npc_defs[0]);
 

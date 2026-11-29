@@ -54,6 +54,12 @@ namespace battle
     constexpr int har_slash[3]={30,31,32};
     constexpr int har_slash_offset = 3;
 
+    constexpr int dain_hit_pan[3] = {30,31,32};
+    constexpr int dain_hit_pan_offset = 3;
+    constexpr int dain_stove = 36;
+    constexpr int dain_cook = 37;
+    constexpr int dain_cook_offset = 1;
+
     constexpr int SPRITE_FEET = 12;                  // from the middle of the sprite down to the feet (as in the overworld)
 
     inline int sheet_frame(int dir, bool running)

@@ -115,6 +115,15 @@
                             _banner_timer = 240;
                         }
                     }
+                    else if(_fs_hit_slow > 0)
+                    {
+                        if(_fs_hit_slow % FS_HIT_SLOW_RATE == 0)
+                        {
+                            _fight.fs_hit_slow = true;
+                            _fight.step(in);
+                        }
+                        else { stepped = false; }
+                    }
                     else
                     {
                         const int ctrl = (_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0;
@@ -177,23 +186,54 @@
                         }
                     }
 
-                    if(_fight.pending_final_smash >= 0)
+                    const bool combo_hit = _fight.pending_combo_atk >= 0;
+                    if((_fight.pending_final_smash >= 0 || combo_hit) && _fs_hit_slow == 0)
                     {
-                        _fs_attacker = _fight.pending_final_smash;
-                        _fs_victim = _fight.pending_final_smash_victim >= 0 ? _fight.pending_final_smash_victim : _fight.foe_of(_fs_attacker);
-                        _fs_id = _fight.pending_final_smash_id;
-                        _fight.pending_final_smash = -1;
-                        _fight.pending_final_smash_victim = -1;
-                        _fight.pending_final_smash_id = FS_NONE;
-                        _fs_timer = 0;
-                        _fs_cam_x = 0;
-                        _fs_flash = 0;
-                        _shake = 0;
-                        unload_stage_gfx();
-                        set_flash(1);
-                        events |= EV_FINAL_SMASH;
-                        _phase = PH_FS_ENTER;
-                        return;
+                        if(combo_hit)
+                        {
+                            _fs_attacker = _fight.pending_combo_atk;
+                            _fs_victim = _fight.pending_combo_vic;
+                            _fs_id = FS_NONE;                   // FS_NONE = "an in-stage Final Smash is waiting"
+                        }
+                        else
+                        {
+                            _fs_attacker = _fight.pending_final_smash;
+                            _fs_victim = _fight.pending_final_smash_victim >= 0 ? _fight.pending_final_smash_victim : _fight.foe_of(_fs_attacker);
+                            _fs_id = _fight.pending_final_smash_id;
+                        }
+                        _fs_hit_slow = _net ? 1 : FS_HIT_SLOW_FRAMES;
+                        if(_fight.team_of(_fs_attacker) != _fight.team_of(_fs_victim))      // (hitting a teammate is not an attack)
+                        {
+                            events &= ~(EV_HIT | EV_SMASH | EV_ELECTRIC_S | EV_ELECTRIC_M | EV_ELECTRIC_H);   // the Final Smash hit has its own sound
+                            events |= EV_FS_HIT;
+                        }
+                    }
+                    _fight.pending_final_smash = -1;
+                    _fight.pending_final_smash_victim = -1;
+                    _fight.pending_final_smash_id = FS_NONE;
+                    _fight.pending_combo_atk = -1;
+                    _fight.pending_combo_vic = -1;
+
+                    if(_fs_hit_slow > 0 && --_fs_hit_slow == 0)
+                    {
+                        _fight.fs_hit_slow = false;
+                        if(_fs_id == FS_NONE)
+                        {
+                            _fight.begin_in_stage_fs(_fs_attacker, _fs_victim);     // Harue's plays inside the stage
+                            events |= EV_ABSORB;                                    // its sound
+                        }
+                        else
+                        {
+                            _fs_timer = 0;
+                            _fs_cam_x = 0;
+                            _fs_flash = 0;
+                            _shake = 0;
+                            unload_stage_gfx();
+                            set_flash(1);
+                            events |= EV_FINAL_SMASH;
+                            _phase = PH_FS_ENTER;
+                            return;
+                        }
                     }
 
                     if(_banner_timer > 0 && --_banner_timer == 0) { _banner.clear(); }

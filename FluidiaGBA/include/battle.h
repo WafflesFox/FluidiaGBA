@@ -140,6 +140,7 @@ namespace battle
             if(partner && !_net) { _enemy_stats.max_hp *= 2; }     // 2v1 fairness: challenged NPC gets 2x HP
             _result = 0;
             events = 0;
+            _fs_hit_slow = 0;
 
             for(bn::sprite_ptr& block : covering_blocks) { _blocks.push_back(block); }
             covering_blocks.clear();
@@ -149,6 +150,7 @@ namespace battle
             _fight.start(stage.geom, _player_stats, _enemy_stats, seed, partner ? &partner->stats : nullptr);
             _fight.waffle_ref_stats = _waffle_def ? &_waffle_def->stats : nullptr;
             _fight.net_client = false;      // lockstep: every console simulates everything, identically
+            _fight.defer_combo = (_net == nullptr);     // offline fights only
 
             // The stage itself is built on the NEXT frame (see PH_SETUP): the overworld was just thrown away, and
             // video memory is much happier if the new pictures are loaded a frame later instead of in the same one. YAY :3
@@ -204,6 +206,8 @@ namespace battle
         static constexpr int KO_SLOW_END = 70;          // slow motion until this frame...
         static constexpr int KO_SLOW_RATE = 3;          // ...where the world only moves every 3rd frame
         static constexpr int KO_BANNER = 40;            // the frame GAME! appears on
+        static constexpr int FS_HIT_SLOW_FRAMES = 120;  // 120 frames = 2 seconds
+        static constexpr int FS_HIT_SLOW_RATE = 6;
 
         struct Piece
         {
@@ -305,6 +309,7 @@ namespace battle
         bool _debug_enabled = false;
         bool _use_3d = true;
         bool _use_tint = true;
+        int _floor_stretch = 1;
         int _dbg_cursor = 0;
         bn::vector<bn::sprite_ptr, 6> _dbg_box;
         bn::vector<bn::sprite_ptr, 64> _dbg_text;
@@ -319,6 +324,7 @@ namespace battle
         net::LinkSession* _net = nullptr;
         int _local_idx = 0;
         int _net_frame = 0;
+        int _fs_hit_slow = 0;
         int _net_sync_ticks = 0;
         int _net_ev_send = 0;
         int _net_ev_pkt = 0;

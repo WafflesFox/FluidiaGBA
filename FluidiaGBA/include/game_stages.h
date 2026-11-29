@@ -39,7 +39,7 @@ namespace
         { 300, 128, house_platforms, 1, 0, 0 },
         {{ &bn::regular_bg_items::beta_house_bg, 50}}, 1,
         &bn::sprite_items::battle_floor_house, &bn::sprite_items::battle_platform_house,
-        &bn::affine_bg_items::battle_top_wood_wide, false,
+        &bn::affine_bg_items::demo_battle_top_wood, false, 2,
     };
     constexpr battle::StageDef world3_stage =
     {
