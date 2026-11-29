@@ -56,8 +56,8 @@ namespace
         spawn_npcs(npcs, current_map, x.integer(), y.integer());
 
         Conversation talk;                    // the dialogue box: who we talk to, which node, which answer is picked
-        static phone::Phone phone_ui;     // static: it is big, so it lives in normal memory, not on the small stack
-        static battle::Battle battle_ui;
+        BN_DATA_EWRAM static phone::Phone phone_ui;     // static: it is big, so it lives in normal memory, not on the small stack
+        BN_DATA_EWRAM static battle::Battle battle_ui;
         bool debug_mode = false;
         bn::vector<bn::sprite_ptr, 8> debug_text_sprites;
         DebugHud debug_hud;                   // RAM / stack / sprite counters, drawn while debug_mode is on

@@ -61,6 +61,8 @@
 #include "bn_sprite_items_mc_props.h"
 #include "bn_sprite_items_mc_rides.h"
 #include "bn_sprite_items_harueslice_sword.h"
+#include "bn_sprite_items_fryingpant.h"
+#include "bn_sprite_items_dain_props.h"
 #include "bn_sprite_items_sonic_slash.h"
 #include "bn_sprite_items_blue_slash.h"
 #include "bn_regular_bg_items_blue_dim_bg.h"
@@ -182,12 +184,14 @@ namespace battle
             static constexpr FinalSmashDef umb_cart    = { 56, fp(8.0), fp(-6.0), 48, 0, 0, 0 };
                         static constexpr FinalSmashDef waffle_meal = { 0,  0,       0,        0,  MEAL_HEAL, MEAL_DEF_BONUS, MEAL_DEF_FRAMES };
             static constexpr FinalSmashDef har_slice   = { 65, fp(9.0), fp(-6.5), 50, 0, 0, 0 };
+            static constexpr FinalSmashDef dain_fs     = { 62, fp(8.8), fp(-6.2), 48, 0, 0, 0 };
             switch(id)
             {
                 case FS_HARUE_SLICE:  return har_slice;
                 case FS_FILIP_DROP:   return filip_drop;
                 case FS_UMB_MINECART: return umb_cart;
                 case FS_WAFFLE_MEAL:  return waffle_meal;
+                case FS_DAIN_CLONE_BEAT: return dain_fs;
                 default: return waffle_fire;
             }
         }
@@ -232,6 +236,8 @@ namespace battle
         #include "battle_fs_filip.h"
 
         #include "battle_fs_waffle.h"
+
+        #include "battle_fs_dain.h"
 
         #include "battle_draw.h"
 
@@ -318,6 +324,7 @@ namespace battle
         bn::optional<bn::sprite_ptr> _chg_fill;
         bn::optional<bn::sprite_affine_mat_ptr> _chg_mat;
         bn::optional<bn::sprite_ptr> _block_sprites[MAX_BLOCKS];
+        bool _block_is_stove[MAX_BLOCKS] = {};
         bn::optional<bn::sprite_ptr> _fs_cart;
         bn::optional<bn::sprite_affine_mat_ptr> _fs_cart_mat;
         bn::optional<bn::sprite_ptr> _freeze_aura[2];

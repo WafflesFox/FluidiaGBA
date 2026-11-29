@@ -1,4 +1,4 @@
-#define GAME_VER "0.5.3a"
+#define GAME_VER "0.5.5a"
 #include "bn_core.h"
 #include "bn_color.h"
 #include "bn_bg_palettes.h"

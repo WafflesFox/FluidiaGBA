@@ -43,6 +43,8 @@ namespace battle
         int shown_tier = -1;
         int shown_dur = -1;
         int held_kind = -1;
+        const bn::sprite_item* sword_item = nullptr;
+        int shown_form = -1;
         const bn::sprite_item* sheet = nullptr;     // the sprite sheet this character was made from
         int shown_frame = -1;
         int step = 0;

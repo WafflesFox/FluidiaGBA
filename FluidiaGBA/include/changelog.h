@@ -5,6 +5,7 @@ namespace phone
 {
     constexpr const char* changelog_entries[] =
     {
+        "0.5.5a: Added Dain as a fighter! with all new mechanics",
         "0.5.3a: Balance Changes: Harue now has more end lag and startup lag. Umbreon has more defense and TNT damage, aswell as DIAMOND buff",
         "0.5.2a: Massive AI update, the AI will now adapt to the moves they have.",
         "0.5.1a: Bug Fixes!: Fixed an issue where Dimensional Slice does not slice the enemy... Fixed an issue where the slice animation for Harue's final smash is inverted.",

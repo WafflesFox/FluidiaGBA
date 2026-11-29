@@ -11,6 +11,34 @@
             const int fx = f.x16 / FP;
             const int fy = f.y16 / FP;
 
+            if(f.transform_of != v.shown_form)
+            {
+                v.shown_form = f.transform_of;
+                const FighterDef* form_def = (f.transform_of >= 0) ? fighter_def(f.transform_of) : fighter_def(index);
+                v.sheet = form_def->sprite;
+                v.shown_frame = -1;
+                v.pal = bn::sprite_palette_ptr::create_new(v.sheet->palette_item());
+                if(f.transform_of >= 0)
+                {
+                    tint_palette(*v.pal, bn::color(31, 4, 4));
+                }
+                else
+                {
+                    if(v.tint_mode == 1)      { v.pal->set_fade(bn::color(31, 6, 6), 0.35); }
+                    else if(v.tint_mode == 2) { v.pal->set_fade(bn::color(6, 12, 31), 0.35); }
+                }
+                v.sprite = v.sheet->create_sprite(0, 0, pick_frame(f.state, f.facing, v.step));
+                v.sprite.set_bg_priority(0);
+                v.sprite.set_z_order(v.is_clone ? 2 : (v.hud_dy > 0 ? 1 : (v.on_right ? 0 : -1)));
+                v.sprite.set_palette(*v.pal);
+                v.sword.reset();
+                v.sword_item = nullptr;
+                v.slash_fx.reset();
+                v.jet.reset();
+                v.pig.reset();
+            }
+            if(!f.stats->spawns_crafting_table && !v.craft_text.empty()) { v.craft_text.clear(); v.shown_mat = -1; }
+
             const int ride_lift = f.on_pig ? 8 : 0;
             v.sprite.set_position(bn::fixed(fx) - cam, fy - SPRITE_FEET - ride_lift - 80);
             if(f.on_pig)
@@ -183,6 +211,10 @@
                 // {
                 //     v.pal->set_fade(bn::color(4, 22, 31), bn::fixed(0.55));
                 // }
+                else if(f.burn_timer > 0 && (_fight.frame % 10 < 5))
+                {
+                    v.pal->set_fade(bn::color(31, 10, 0), bn::fixed(0.45));
+                }
                 else if(f.bomb_timer > 0 && (f.bomb_timer < 40 ? (_fight.frame % 6 < 3) : (_fight.frame % 16 < 4)))
                 {
                     v.pal->set_fade(bn::color(31, 10, 2), bn::fixed(0.65));
@@ -229,36 +261,51 @@
             }
             else { v.jet.reset(); }
 
-            // Harue 64x64 sword overlay + blue slashing effect
+            // Harue sword / Dain frying pan 64x64 overlay
             int sword_idx = -1;
             int blue_idx = -1;
             bool sword_left = (f.facing < 0);
+            const bn::sprite_item* wanted_sword = nullptr;
             if(move)
             {
                 bool spin_left_half = false;
-                const int step = har_slash_step(move->anim, f.move_frame, spin_left_half);
-                if(step >= 0)
+                const int hstep = har_slash_step(move->anim, f.move_frame, spin_left_half);
+                const int pstep = dain_pan_step(move->anim, f.move_frame, spin_left_half);
+                if(hstep >= 0)
                 {
+                    wanted_sword = &bn::sprite_items::harueslice_sword;
                     sword_left = (move->anim == ANIM_HAR_SPIN) ? spin_left_half : (f.facing < 0);
-                    sword_idx = step;
-                    blue_idx = 2 - step;
+                    sword_idx = hstep;
+                    blue_idx = 2 - hstep;
+                }
+                else if(pstep >= 0)
+                {
+                    wanted_sword = &bn::sprite_items::fryingpant;
+                    sword_left = (move->anim == ANIM_DAIN_SPIN || move->anim == ANIM_DAIN_DSMASH) ? spin_left_half : (f.facing < 0);
+                    sword_idx = pstep;
                 }
                 else
                 {
-                    const int hold = har_hold_step(move->anim, f.move_frame);
-                    if(hold >= 0) { sword_idx = hold; }      // sword stays, no blue slash
+                    const int hhold = har_hold_step(move->anim, f.move_frame);
+                    const int phold = dain_hold_step(move->anim, f.move_frame);
+                    if(hhold >= 0)      { wanted_sword = &bn::sprite_items::harueslice_sword; sword_idx = hhold; }
+                    else if(phold >= 0) { wanted_sword = &bn::sprite_items::fryingpant; sword_idx = phold; if(move->anim == ANIM_DAIN_DSMASH) { sword_left = true; } }
                 }
-                // else if(move->anim == ANIM_HAR_DASH && f.move_frame >= 19) { sword_idx = 0; }   // sword only, no blue slash
             }
-            if(sword_idx >= 0)
+            if(sword_idx >= 0 && wanted_sword)
             {
+                if(v.sword_item != wanted_sword)
+                {
+                    v.sword.reset();
+                    v.sword_item = wanted_sword;
+                }
                 if(!v.sword)
                 {
-                    v.sword = bn::sprite_items::harueslice_sword.create_sprite(0, 0, sword_idx);
+                    v.sword = wanted_sword->create_sprite(0, 0, sword_idx);
                     v.sword->set_bg_priority(0);
                     v.sword->set_z_order(-4);
                 }
-                v.sword->set_tiles(bn::sprite_items::harueslice_sword.tiles_item(), sword_idx);
+                v.sword->set_tiles(wanted_sword->tiles_item(), sword_idx);
                 v.sword->set_position(bn::fixed(fx) - cam, fy - SPRITE_FEET - 80);
                 v.sword->set_horizontal_flip(sword_left);
 
@@ -306,12 +353,17 @@
             for(int k = used; k < 2; ++k) { v.swipes[k].reset(); }
 
             // the shot fox thief is holding floats above the head until it is thrown
-            if(f.has_stored)
+            int show_held_kind = -1;
+            if(f.has_stored)              { show_held_kind = f.stored.kind; }
+            else if(f.cooked_food > 0)    { show_held_kind = (f.cooked_food == 3) ? PROJ_FOOD_STEAK : (f.cooked_food == 2 ? PROJ_FOOD_SAUSAGE : PROJ_FOOD_EGG); }
+            else if(f.dain_bag_count > 0) { show_held_kind = f.dain_bag[f.dain_bag_count - 1].kind; }
+
+            if(show_held_kind >= 0)
             {
-                const ProjArt art = projectile_art(f.stored.kind);
-                if(!v.held || v.held_kind != f.stored.kind)
+                const ProjArt art = projectile_art(show_held_kind);
+                if(!v.held || v.held_kind != show_held_kind)
                 {
-                    v.held_kind = f.stored.kind;
+                    v.held_kind = show_held_kind;
                     if(art.item == &bn::sprite_items::mc_rides)
                     {
                         v.held = bn::sprite_ptr::create(

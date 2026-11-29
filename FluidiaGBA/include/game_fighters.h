@@ -97,6 +97,24 @@ namespace
         }
     };
 
+    constexpr battle::FighterDef dain_fighter =
+    {
+        "Dain",
+        &bn::sprite_items::dain,
+        {
+            420,
+            battle::fp(2.0), battle::fp(0.6), battle::fp(0.35), battle::fp(0.35),
+            86, 84, 2,
+            7, 120, 160,
+            14, 26,
+            10,
+            75,
+            &battle::dain_moveset,
+            105, 100, 100,
+            &battle::dain_fs_start,
+        },
+    };
+
     // Add any new playable fighters here — the Character Select screen adapts automatically!
     constexpr const battle::FighterDef* playable_fighters[] =
     {
@@ -104,6 +122,7 @@ namespace
         &snep_fighter,
         &umb_fighter,
         &har_fighter,
+        &dain_fighter,
     };
     constexpr int playable_count = sizeof(playable_fighters) / sizeof(playable_fighters[0]);
 }

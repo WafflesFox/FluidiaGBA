@@ -22,6 +22,7 @@
                 case FS_UMB_MINECART: build_umb_fs(text); break;
                 case FS_WAFFLE_MEAL:  build_waffle_meal_fs(text); break;
                 case FS_HARUE_SLICE:  build_har_slice_fs(text); break;
+                case FS_DAIN_CLONE_BEAT: build_dain_fs(text); break;
                 default: build_waffle_fs(text); break;
             }
         }
@@ -34,6 +35,7 @@
                 case FS_UMB_MINECART: update_umb_fs(text); break;
                 case FS_WAFFLE_MEAL:  update_waffle_meal_fs(text); break;
                 case FS_HARUE_SLICE:  update_har_slice_fs(text); break;
+                case FS_DAIN_CLONE_BEAT: update_dain_fs(text); break;
                 default: update_waffle_fs(text); break;
             }
         }

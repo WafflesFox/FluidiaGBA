@@ -194,7 +194,7 @@ namespace battle
 
     // ---- A: Slap Combo ---------------------------------------------------------------------
     // Three slaps. The first two barely push, so the next one still reaches. The third launches.
-    constexpr Move jab = Move("Slap Combo", 38, ANIM_SLAP)
+    constexpr Move jab = Move("Quadruple Slap", 38, ANIM_SLAP)
         .hit(Hitbox().frames(4, 8)
                      .at(16, 14).size(16, 12)
                      .dmg(2).launch(fp(0.4), 0).stun(14))
@@ -206,20 +206,20 @@ namespace battle
                      .dmg(4).launch(fp(2.5), fp(-1.5)).stun(16));
 
     // ---- A + left/right: Tail Slam (forward smash) -----------------------------------------
-    constexpr Move tail_slam = Move("Tail Slam", 46, ANIM_TAIL)
+    constexpr Move tail_slam = Move("Aqua Tail", 46, ANIM_TAIL)
         .hit(Hitbox().frames(14, 19)
                      .at(20, 14).size(30, 20)
                      .dmg(11).launch(fp(4.5), fp(-3.0)).stun(24));
 
     // ---- A + up: Tail Slam Up (up smash) ---------------------------------------------------
-    constexpr Move tail_slam_up = Move("Tail Slam Up", 46, ANIM_TAIL_UP)
+    constexpr Move tail_slam_up = Move("Gayser Punch", 46, ANIM_TAIL_UP)
         .hit(Hitbox().frames(14, 19)
                      .at(2, 30).size(30, 28)
                      .dmg(10).launch(fp(1.0), fp(-5.0)).stun(26));
 
     // ---- A + down: Fist Slam (down smash) --------------------------------------------------
     // Both fists slam down, one box on each side. Whoever is on a side gets launched that way.
-    constexpr Move fist_slam = Move("Fist Slam", 44, ANIM_SLAM)
+    constexpr Move fist_slam = Move("Rage Slam", 44, ANIM_SLAM)
         .hit(Hitbox().frames(12, 17)
                      .at(20, 6).size(24, 14)
                      .dmg(9).launch(fp(3.0), fp(-3.5)).stun(22))
@@ -229,7 +229,7 @@ namespace battle
 
     // ---- A in the air: Spin (neutral air) --------------------------------------------------
     // Spins all the way around. Two hits: the first is light, the second launches.
-    constexpr Move spin = Move("Spin", 32, ANIM_SPIN)
+    constexpr Move spin = Move("Fox Spin", 32, ANIM_SPIN)
         .hit(Hitbox().frames(4, 12)
                      .at(0, 13).size(34, 24)
                      .dmg(3).launch(fp(1.0), fp(-1.5)).stun(12))
@@ -238,13 +238,13 @@ namespace battle
                      .dmg(4).launch(fp(2.8), fp(-2.0)).stun(16));
 
     // ---- A in the air + forward: Kick ------------------------------------------------------
-    constexpr Move kick = Move("Kick", 28, ANIM_KICK)
+    constexpr Move kick = Move("Forward Tail", 28, ANIM_KICK)
         .hit(Hitbox().frames(6, 12)
                      .at(18, 10).size(22, 12)
                      .dmg(6).launch(fp(3.5), fp(-1.5)).stun(18));
 
     // ---- A in the air + back: Tail Slap Back (you keep facing forward) ---------------------
-    constexpr Move tail_slap_back = Move("Tail Slap Back", 26, ANIM_TAIL)
+    constexpr Move tail_slap_back = Move("Back Tail", 26, ANIM_TAIL)
         .hit(Hitbox().frames(5, 11)
                      .at(-20, 14).size(26, 14)
                      .dmg(7).launch(fp(3.8), fp(-1.5)).stun(18));
@@ -272,7 +272,7 @@ namespace battle
 
     // ---- FINAL SMASH: Fire Uppercut --------------------------------------------------------
     // A lunging uppercut. If it hits, Fire Blast starts! (If it hits a teammate: the Meal one.)
-    constexpr Move waffle_fs_start = Move("Fire Uppercut", 32, ANIM_TAIL_UP)
+    constexpr Move waffle_fs_start = Move("Firey Rage Uppercut", 32, ANIM_TAIL_UP)
         .dash(Drive().frames(4, 13).speed(fp(3.8), fp(-1.2)).stops_on_hit())
         .hit(Hitbox().frames(5, 14)
                      .at(16, 16).size(24, 28)
@@ -339,7 +339,7 @@ namespace battle
     // Leaps forward. If it connects he grabs on and scratches 3 times, then lets go. If it misses
     // there is a long recovery (the move is 72 frames, he lands around frame 25).
     // (The scratches are written first, Pounce points at them.)
-    constexpr Move scratch_flurry = Move("Scratch Flurry", 58, ANIM_SNEP_SCRATCH)
+    constexpr Move scratch_flurry = Move("Sneppy Scratch", 58, ANIM_SNEP_SCRATCH)
         .hit(Hitbox().frames(8, 11)
                      .at(16, 14).size(24, 22)
                      .dmg(3).stun(10).keeps_grab())
@@ -374,7 +374,7 @@ namespace battle
         Shot().dmg(3).arc(fp(1.6), -fp(4.6), 4, 90).size(14, 10).spawn(6, 24).launch(fp(1.0), fp(-1.0)).stun(10).explodes(9).of(PROJ_JUNK_LAPTOP),
         Shot().dmg(25).arc(fp(1.2), -fp(4.2), 4, 90).size(12, 12).spawn(6, 24).launch(fp(4.0), fp(-3.0)).stun(24).of(PROJ_JUNK_BALL),
     };
-    constexpr Move throw_junk = Move("Throw Junk", 40, ANIM_SNEP_THROW_UP)
+    constexpr Move throw_junk = Move("Eh, dont need this", 40, ANIM_SNEP_THROW_UP)
         .fires_random(10, junk, 5);
 
     // ---- A: Jab ----------------------------------------------------------------------------
@@ -384,7 +384,7 @@ namespace battle
     // ---- A + left/right: Heavy Punch -------------------------------------------------------
     // A long wind-up, then a huge hit. Super armor from frame 8 until the punch comes out: hits of
     // 12 damage or less don't flinch him, a harder hit breaks the armor.
-    constexpr Move heavy_punch = Move("Heavy Punch", 76, ANIM_SNEP_HEAVY)
+    constexpr Move heavy_punch = Move("Snep Mega Punch", 76, ANIM_SNEP_HEAVY)
         .super_armor(8, 36, 12)
         .hit(Hitbox().frames(34, 40)
                      .at(20, 14).size(32, 22)
@@ -403,7 +403,7 @@ namespace battle
 
     // ---- A + down: Left-Right Punch --------------------------------------------------------
     // Punches LEFT first, then RIGHT (the real left and right of the screen, whichever way he faces).
-    constexpr Move double_punch = Move("Left-Right Punch", 46, ANIM_SNEP_DSMASH)
+    constexpr Move double_punch = Move("Purrsonal Space", 46, ANIM_SNEP_DSMASH)
         .hit(Hitbox().frames(8, 13)
                      .at(-20, 14).size(26, 20)
                      .dmg(8).launch(fp(2.5), fp(-1.5)).stun(18)
@@ -426,7 +426,7 @@ namespace battle
 
     // ---- FINAL SMASH: Ring Drop ------------------------------------------------------------
     // Dashes forward. If it hits, Ring Drop starts!
-    constexpr Move filip_fs_start = Move("Ring Drop", 34, ANIM_SNEP_LEAP)
+    constexpr Move filip_fs_start = Move("Play Rough", 34, ANIM_SNEP_LEAP)
         .dash(Drive().frames(4, 14).speed(fp(5.2), 0).stops_on_hit())
         .hit(Hitbox().frames(5, 14)
                      .at(14, 14).size(24, 24)
@@ -481,7 +481,7 @@ namespace battle
 
     // ---- B + up: Fireball Trio -------------------------------------------------------------
     // Shoots three fireballs upwards and diagonally.
-    constexpr Move umb_fireballs = Move("Fireball Trio", 28, ANIM_UMB_THROW)
+    constexpr Move umb_fireballs = Move("Firebreath", 28, ANIM_UMB_THROW)
         .fires(8, Shot().of(PROJ_FIREBALL)
                         .dmg(3).arc(0, -fp(3.6), 0, 48).fan(fp(2.4))
                         .size(12, 12).spawn(0, 24)
@@ -493,6 +493,7 @@ namespace battle
         .place_tnt(10);
 
     // ---- A: Boomerang ----------------------------------------------------------------------
+    // He got it way before it was released
     constexpr Move umb_boomerang = Move("Boomerang", 26, ANIM_UMB_THROW)
         .fires(7, Shot().of(PROJ_BOOMERANG)
                         .dmg(4).fly(fp(4.5), 90).boomerang(2)
@@ -539,7 +540,7 @@ namespace battle
 
     // ---- FINAL SMASH: Minecart Throw -------------------------------------------------------
     // Throws a minecart. If it hits: the Minecraft House explosion cutscene!
-    constexpr Move umb_fs_start = Move("Minecart Throw", 32, ANIM_UMB_THROW)
+    constexpr Move umb_fs_start = Move("I, Am Steve", 32, ANIM_UMB_THROW)
         .fires(8, Shot().of(PROJ_MINECART)
                         .dmg(6).fly(fp(5.0), 48)
                         .size(26, 16).spawn(16, 10)
@@ -584,7 +585,7 @@ namespace battle
 
     // ---- B + left/right: Flash Slash -------------------------------------------------------
     // Dash and slash. When powered up it plants a 2-second delayed explosion on the victim.
-    constexpr Move har_dash_slash = Move("Flash Slash", 50, ANIM_HAR_DASH)
+    constexpr Move har_dash_slash = Move("Slash N Dash", 50, ANIM_HAR_DASH)
         .once_per_jump()
         .dash(Drive().frames(10, 22).speed(fp(8.5), 0))
         .hit(Hitbox().frames(10, 22)
@@ -667,7 +668,7 @@ namespace battle
     // ---- FINAL SMASH: Twin Tempest ---------------------------------------------------------
     // A huge lunge slash. If it hits: the in-stage clone combo, ending with the double down-slash
     // explosion. While powered up the finish is different (the Slice one).
-    constexpr Move har_fs_start = Move("Twin Tempest", 34, ANIM_HAR_FS)
+    constexpr Move har_fs_start = Move("Shadow Beatup", 34, ANIM_HAR_FS)
         .dash(Drive().frames(4, 15).speed(fp(4.8), 0).stops_on_hit())
         .hit(Hitbox().frames(5, 16)
                      .at(22, 14).size(36, 28)
@@ -690,6 +691,105 @@ namespace battle
         .set(SLOT_BAIR,         &har_air_spin)      // A in the air + back
         .set(SLOT_UAIR,         &har_air_spin)      // A in the air + up
         .set(SLOT_DAIR,         &har_air_spin);     // A in the air + down
+
+
+    // ============================================================================================
+    // ==== DAIN ====
+    // ============================================================================================
+
+    constexpr Move dain_absorb = Move("Grocery", 30, ANIM_DAIN_ABSORB)
+        .absorbs(3, 25)
+        .absorb_limit(DAIN_BAG_MAX);
+
+    constexpr Move dain_cook_move = Move("Cook Meal", 1000, ANIM_DAIN_COOK)
+        .charge_cook()
+        .swaps_when_holding(&dain_absorb);
+
+    constexpr Move dain_summon_stove = Move("Summon Stove", 24, ANIM_DAIN_COOK)
+        .summon_stove(10)
+        .swaps_when_holding(&dain_absorb)
+        .alt_move2(&dain_cook_move);
+
+    constexpr Move dain_teleport = Move("Over Here", 20, ANIM_DAIN_TELE)
+        .once_per_jump()
+        .teleports(6, 64);
+
+    constexpr Move dain_shadow_ball = Move("Shadow Ball", 26, ANIM_DAIN_THROW)
+        .fires(8, Shot().of(PROJ_SHADOW_BALL)
+                        .dmg(3).fly(fp(2.4), 110).fan(fp(4.5))
+                        .size(12, 12).spawn(12, 16)
+                        .launch(0, 0).stun(0)
+                        .homing_shot().no_flinch_hit());
+
+    constexpr Move dain_transform = Move("Mimicry", 1000, ANIM_STANCE)
+        .charge_transform();
+
+    constexpr Move dain_jab = Move("Pan Combo", 38, ANIM_DAIN_JAB)
+        .hit(Hitbox().frames(4, 8)
+                     .at(18, 14).size(22, 18)
+                     .dmg(3).launch(fp(0.4), 0).stun(14))
+        .hit(Hitbox().frames(14, 18)
+                     .at(18, 14).size(22, 18)
+                     .dmg(3).launch(fp(0.4), 0).stun(14))
+        .hit(Hitbox().frames(24, 30)
+                     .at(20, 14).size(24, 20)
+                     .dmg(5).launch(fp(3.0), fp(-1.8)).stun(18));
+
+    constexpr Move dain_throw_food = Move("Serve Dish", 28, ANIM_DAIN_USMASH)
+        .fires_bag(8);
+
+    constexpr Move dain_shoot_bag = Move("Return Pantry", 28, ANIM_DAIN_USMASH)
+        .fires_bag(8);
+
+    constexpr Move dain_fsmash = Move("Pan Slam", 44, ANIM_DAIN_FSMASH)
+        .hit(Hitbox().frames(12, 18)
+                     .at(24, 14).size(32, 22)
+                     .dmg(13).launch(fp(5.0), fp(-3.0)).stun(25))
+        .swaps_when_holding(&dain_throw_food)
+        .alt_move2(&dain_shoot_bag)
+        .fires_bag(-1);
+
+    constexpr Move dain_usmash = Move("Pan Flip", 36, ANIM_DAIN_USMASH)
+        .hit(Hitbox().frames(7, 14)
+                     .at(10, 26).size(28, 30)
+                     .dmg(11).launch(fp(0.8), fp(-5.2)).stun(24));
+
+    constexpr Move dain_dsmash = Move("Double Pan", 42, ANIM_DAIN_DSMASH)
+        .hit(Hitbox().frames(6, 12)
+                     .at(20, 12).size(24, 18)
+                     .dmg(7).launch(fp(3.2), fp(-2.2)).stun(18)
+                     .left_right())
+        .hit(Hitbox().frames(20, 26)
+                     .at(-20, 12).size(24, 18)
+                     .dmg(8).launch(fp(3.2), fp(-2.2)).stun(20)
+                     .left_right());
+
+    constexpr Move dain_air_spin = Move("Pan Cyclone", 30, ANIM_DAIN_SPIN)
+        .hit(Hitbox().frames(4, 18)
+                     .at(0, 14).size(36, 26)
+                     .dmg(8).launch(fp(3.0), fp(-2.0)).stun(18));
+
+    constexpr Move dain_fs_start = Move("Chef Swarm", 34, ANIM_DAIN_FS)
+        .dash(Drive().frames(4, 14).speed(fp(4.5), 0).stops_on_hit())
+        .hit(Hitbox().frames(5, 15)
+                     .at(18, 14).size(28, 26)
+                     .dmg(6).launch(0, fp(-2.5)).stun(22))
+        .starts_final_smash(FS_DAIN_CLONE_BEAT);
+
+    constexpr MoveSet dain_moveset = MoveSet()
+        .set(SLOT_SPECIAL,      &dain_summon_stove)
+        .set(SLOT_SPECIAL_SIDE, &dain_teleport)
+        .set(SLOT_SPECIAL_UP,   &dain_shadow_ball)
+        .set(SLOT_SPECIAL_DOWN, &dain_transform)
+        .set(SLOT_JAB,          &dain_jab)
+        .set(SLOT_FSMASH,       &dain_fsmash)
+        .set(SLOT_USMASH,       &dain_usmash)
+        .set(SLOT_DSMASH,       &dain_dsmash)
+        .set(SLOT_NAIR,         &dain_air_spin)
+        .set(SLOT_FAIR,         &dain_air_spin)
+        .set(SLOT_BAIR,         &dain_air_spin)
+        .set(SLOT_UAIR,         &dain_air_spin)
+        .set(SLOT_DAIR,         &dain_air_spin);
 
 }
 

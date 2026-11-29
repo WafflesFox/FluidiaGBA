@@ -97,14 +97,24 @@
                 const PlacedBlock& b = _fight.blocks[k];
                 if(b.active)
                 {
-                    if(!_block_sprites[k])
+                    if(!_block_sprites[k] || _block_is_stove[k] != b.is_stove)
                     {
-                        _block_sprites[k] = bn::sprite_items::mc_props.create_sprite(0, 0, 1);
+                        _block_is_stove[k] = b.is_stove;
+                        if(b.is_stove)
+                        {
+                            const int owner_def = (b.owner >= 3 && _fight.f[b.owner].clone_of >= 0) ? _fight.f[b.owner].clone_of : b.owner;
+                            _block_sprites[k] = fighter_def(owner_def)->sprite->create_sprite(0, 0, dain_stove);
+                        }
+                        else
+                        {
+                            _block_sprites[k] = bn::sprite_items::mc_props.create_sprite(0, 0, 1);
+                        }
                         _block_sprites[k]->set_bg_priority(0);
                         _block_sprites[k]->set_z_order(9);
                     }
-                    _block_sprites[k]->set_position(bn::fixed(b.x + b.w / 2) - cam, b.y + 8 - 80);
-                    _block_sprites[k]->set_visible(b.life > 45 || (b.life / 4) % 2 == 0);
+                    _block_sprites[k]->set_position(bn::fixed(b.x + b.w / 2) - cam,
+                        b.is_stove ? (b.y + BLOCK_H - SPRITE_FEET - 80) : (b.y + 8 - 80));
+                    _block_sprites[k]->set_visible(b.life < 0 || b.life > 45 || (b.life / 4) % 2 == 0);
                 }
                 else { _block_sprites[k].reset(); }
             }
@@ -131,7 +141,8 @@
                 {
                     draw_fighter(i, *_views[i], _fight.f[i], cam, text);
                     const Fighter& f = _fight.f[i];
-                    if(!show_chg && !f.is_clone && f.state == ST_ATTACK && f.move && (f.move->charges_clone || (f.move->charges_power && f.move_frame >= 10)) && !_ko_overlay_hidden)
+                    if(!show_chg && !f.is_clone && f.state == ST_ATTACK && f.move &&
+                       (f.move->charges_clone || f.move->charges_cook || f.move->charges_transform || (f.move->charges_power && f.move_frame >= 10)) && !_ko_overlay_hidden)
                     {
                         show_chg = true;
                         if(!_chg_back)
@@ -147,8 +158,14 @@
                         }
                         const bn::fixed cx = bn::fixed(f.x16 / FP) - cam;
                         const bn::fixed cy = (f.y16 / FP) - f.stats->body_h - 10 - 80;
-                        const int cur_chg = f.move->charges_power ? f.har_charge : f.clone_charge;
-                        const int max_chg = f.move->charges_power ? HAR_CHARGE_MAX : CLONE_CHARGE_MAX;
+                        const int cur_chg = f.move->charges_power     ? f.har_charge
+                                          : f.move->charges_cook      ? f.cook_charge
+                                          : f.move->charges_transform ? f.transform_charge
+                                          : f.clone_charge;
+                        const int max_chg = f.move->charges_power     ? HAR_CHARGE_MAX
+                                          : f.move->charges_cook      ? DAIN_COOK_FRAMES
+                                          : f.move->charges_transform ? DAIN_TRANSFORM_CHARGE
+                                          : CLONE_CHARGE_MAX;
                         bn::fixed ratio = bn::fixed(cur_chg) / max_chg;
                         if(ratio < bn::fixed(0.04)) { ratio = bn::fixed(0.04); }
                         if(ratio > 1) { ratio = 1; }

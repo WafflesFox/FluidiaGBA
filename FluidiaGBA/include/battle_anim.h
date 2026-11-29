@@ -11,6 +11,7 @@
 #include "bn_sprite_items_water_shot.h"
 #include "bn_sprite_items_sonic_slash.h"
 #include "bn_sprite_items_explosion.h"
+#include "bn_sprite_items_dain_props.h"
 #include "battle_logic.h"
 
 namespace battle
@@ -140,6 +141,62 @@ namespace battle
             case ANIM_HAR_USMASH: return mf >= 13 ? 2 : -1;    // up smash (holds the top picture)
             case ANIM_HAR_UPDOWN: return mf >= 37 ? 0 : -1;
             default:              return -1;
+        }
+    }
+
+    inline int dain_pan_step(int anim, int mf, bool& spin_left_half)
+    {
+        spin_left_half = false;
+        switch(anim)
+        {
+            case ANIM_DAIN_JAB:
+                if(mf >= 0 && mf <= 8)   { return mf / 3; }                // 0 -> 1 -> 2
+                if(mf >= 10 && mf <= 18) { return 2 - ((mf - 10) / 3); }   // 2 -> 1 -> 0 (backswing)
+                if(mf >= 20 && mf <= 28) { return (mf - 20) / 3; }         // 0 -> 1 -> 2
+                return -1;
+            case ANIM_DAIN_FSMASH:
+                if(mf >= 0 && mf < 10)   { return 0; }
+                if(mf >= 10 && mf < 15)  { return 1; }
+                if(mf >= 15 && mf < 21)  { return 2; }
+                return -1;
+            case ANIM_DAIN_FS:
+                if(mf >= 0 && mf < 5)    { return 0; }
+                if(mf >= 5 && mf < 10)   { return 1; }
+                if(mf >= 10 && mf < 16)  { return 2; }
+                return -1;
+            case ANIM_DAIN_USMASH:
+                if(mf >= 0 && mf < 4)    { return 0; }
+                if(mf >= 4 && mf < 9)    { return 1; }
+                if(mf >= 9 && mf < 15)   { return 2; }
+                return -1;
+            case ANIM_DAIN_DSMASH:
+                if(mf >= 0 && mf < 5)    { return 0; }
+                if(mf >= 5 && mf < 10)   { return 1; }
+                if(mf >= 10 && mf < 15)  { return 2; }
+                if(mf >= 16 && mf < 21)  { spin_left_half = true; return 0; }
+                if(mf >= 21 && mf < 26)  { spin_left_half = true; return 1; }
+                if(mf >= 26 && mf < 31)  { spin_left_half = true; return 2; }
+                return -1;
+            case ANIM_DAIN_SPIN:
+                if(mf >= 2 && mf < 11)   { return (mf - 2) / 3; }
+                if(mf >= 11 && mf < 20)  { spin_left_half = true; return (mf - 11) / 3; }
+                return -1;
+            default:
+                return -1;
+        }
+    }
+
+    inline int dain_hold_step(int anim, int mf)
+    {
+        switch(anim)
+        {
+            case ANIM_DAIN_JAB:    return mf >= 29 ? 3 : -1;
+            case ANIM_DAIN_FSMASH: return mf >= 21 ? 3 : -1;
+            case ANIM_DAIN_FS:     return mf >= 16 ? 3 : -1;
+            case ANIM_DAIN_USMASH: return mf >= 15 ? 3 : -1;
+            case ANIM_DAIN_DSMASH: return mf >= 31 ? 3 : -1;
+            case ANIM_DAIN_SPIN:   return mf >= 20 ? 3 : -1;
+            default:               return -1;
         }
     }
 
@@ -295,6 +352,38 @@ namespace battle
                 return facing > 0 ? SHIELD : SHIELD + 1;
             case ANIM_HAR_CHARGE:
                 return facing > 0 ? SHIELD : SHIELD + 1;
+            case ANIM_DAIN_JAB:
+            case ANIM_DAIN_FSMASH:
+            case ANIM_DAIN_USMASH:
+            case ANIM_DAIN_DSMASH:
+            case ANIM_DAIN_FS:
+            {
+                bool left_half = false;
+                const int idx = dain_pan_step(anim, move_frame, left_half);
+                const int s_side = (anim == ANIM_DAIN_DSMASH) ? (left_half ? DIR_LEFT : DIR_RIGHT) : side;
+                if(idx >= 0) { return dain_hit_pan[idx] + (s_side == DIR_LEFT ? dain_hit_pan_offset : 0); }
+                const int hold = dain_hold_step(anim, move_frame);
+                if(hold >= 0)
+                {
+                    const int body_idx = 2;
+                    const int h_side = (anim == ANIM_DAIN_DSMASH) ? DIR_LEFT : side;
+                    return dain_hit_pan[body_idx] + (h_side == DIR_LEFT ? dain_hit_pan_offset : 0);
+                }
+                return sheet_frame(side, false);
+            }
+            case ANIM_DAIN_SPIN:
+            {
+                static const int order[4] = { DIR_DOWN, DIR_RIGHT, DIR_UP, DIR_LEFT };
+                return sheet_frame(order[(move_frame / 3) % 4], false);
+            }
+            case ANIM_DAIN_COOK:
+                return dain_cook + (side == DIR_LEFT ? dain_cook_offset : 0);
+            case ANIM_DAIN_ABSORB:
+                return facing > 0 ? SHIELD : SHIELD + 1;
+            case ANIM_DAIN_TELE:
+                return sheet_frame(side, true) + 1;
+            case ANIM_DAIN_THROW:
+                return sheet_frame(side, true) + (move_frame >= 8 ? 2 : 0);
             case ANIM_STANCE:   return sheet_frame(DIR_DOWN, false);
             default:            return sheet_frame(side, true);
         }
@@ -351,7 +440,11 @@ namespace battle
             case PROJ_ARROW:       return ProjArt{ &bn::sprite_items::mc_props, 1, 1, 10 };
             case PROJ_MINECART:    return ProjArt{ &bn::sprite_items::mc_rides, 2, 4, 2 };
             case PROJ_TNT:         return ProjArt{ &bn::sprite_items::mc_props, 1, 1, 4 };
-            case PROJ_SONIC_SLASH: return ProjArt{ &bn::sprite_items::sonic_slash, 2, 3, 0 };
+            case PROJ_SONIC_SLASH:  return ProjArt{ &bn::sprite_items::sonic_slash, 2, 3, 0 };
+            case PROJ_SHADOW_BALL:  return ProjArt{ &bn::sprite_items::dain_props, 2, 4, 0 };
+            case PROJ_FOOD_EGG:     return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 2 };
+            case PROJ_FOOD_SAUSAGE: return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 3 };
+            case PROJ_FOOD_STEAK:   return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 4 };
             default:             return ProjArt{ &bn::sprite_items::water_shot, 2, 5 };   // PROJ_WATER
         }
     }

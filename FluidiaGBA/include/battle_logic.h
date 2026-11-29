@@ -50,6 +50,17 @@ namespace battle
     constexpr int HAR_CHARGE_MAX = 90;
     constexpr int HAR_POWER_FRAMES = 60 * 20;
     constexpr int HAR_BOMB_DELAY = 120;
+
+    // ---- Dain mechanics ----
+    constexpr int DAIN_STOVE_HP = 24;
+    constexpr int DAIN_BAG_MAX = 3;
+    constexpr int DAIN_COOK_FRAMES = 60 * 2;       // 3 seconds held near stove
+    constexpr int DAIN_TRANSFORM_CHARGE = 60 * 4;  // 5 seconds held for Down B
+    constexpr int DAIN_TRANSFORM_FRAMES = 60 * 20; // 20 seconds transformed
+    constexpr int DAIN_BURN_FRAMES = 60 * 3;       // 3 seconds burn status
+    constexpr int DAIN_BURN_TICK = 30;             // burn ticks every 0.5s
+    constexpr int DAIN_BURN_DMG = 2;
+
     constexpr int MAX_PLATFORMS = 6;
     constexpr int MAX_HITBOXES = 4;             // per move (raise it if a move needs more)
     constexpr int MAX_EFFECTS = 6;              // hit sparks & dust puffs on screen at once
@@ -74,6 +85,8 @@ namespace battle
     constexpr int MINE_GAIN = 5;
     constexpr int MAX_WEAPON_TIER = 4;          // 1=Wood(3), 2=Stone(10), 3=Iron(30), 4=Diamond(50)
 
+    
+
     // ============================================================================================
     // DATA: what a move is, what a fighter is, what a stage is
     // ============================================================================================
@@ -82,10 +95,11 @@ namespace battle
     {
         PROJ_WATER = 0, PROJ_EXPLOSION,
         PROJ_JUNK_PENCIL, PROJ_JUNK_APPLE, PROJ_JUNK_BAT, PROJ_JUNK_LAPTOP, PROJ_JUNK_BALL,
-        PROJ_FIREBALL, PROJ_BOOMERANG, PROJ_ARROW, PROJ_MINECART, PROJ_TNT, PROJ_SONIC_SLASH
+        PROJ_FIREBALL, PROJ_BOOMERANG, PROJ_ARROW, PROJ_MINECART, PROJ_TNT, PROJ_SONIC_SLASH,
+        PROJ_SHADOW_BALL, PROJ_FOOD_EGG, PROJ_FOOD_SAUSAGE, PROJ_FOOD_STEAK,
     };
     enum { FX_SPARK = 0, FX_DUST = 1 };
-    enum FinalSmashId { FS_NONE = 0, FS_WAFFLE_FIRE, FS_FILIP_DROP, FS_UMB_MINECART, FS_WAFFLE_MEAL , FS_HARUE_COMBO , FS_HARUE_SLICE };
+    enum FinalSmashId { FS_NONE = 0, FS_WAFFLE_FIRE, FS_FILIP_DROP, FS_UMB_MINECART, FS_WAFFLE_MEAL , FS_HARUE_COMBO , FS_HARUE_SLICE, FS_DAIN_CLONE_BEAT};
 
     // Which pose to show during a move. You have no attack sprites yet, so battle.h shows stand-in frames.
     // When you draw real ones, only pick_frame() in battle.h needs to change.
@@ -104,6 +118,11 @@ namespace battle
         ANIM_HAR_JAB, ANIM_HAR_FSMASH, ANIM_HAR_USMASH, ANIM_HAR_SPIN,
         ANIM_HAR_CHARGE, ANIM_HAR_BSHOT, ANIM_HAR_DASH, ANIM_HAR_UPDOWN,
         ANIM_HAR_REFLECT, ANIM_HAR_FS,
+
+        // Dain (dad)
+        ANIM_DAIN_JAB, ANIM_DAIN_FSMASH, ANIM_DAIN_USMASH, ANIM_DAIN_DSMASH,
+        ANIM_DAIN_SPIN, ANIM_DAIN_COOK, ANIM_DAIN_ABSORB, ANIM_DAIN_TELE,
+        ANIM_DAIN_THROW, ANIM_DAIN_FS
     };
 
     // Every button + direction combination is a SLOT. A fighter's MoveSet says which move sits in each slot.
@@ -182,7 +201,13 @@ namespace battle
         bool friendly_fire = false;
         int heal_ally = 0;
         int final_smash = FS_NONE;
+        bool homing = false;
+        bool no_flinch = false;
+        int burn_chance = 0;
 
+        constexpr Shot homing_shot() const  { Shot s = *this; s.homing = true; return s; }
+        constexpr Shot no_flinch_hit() const { Shot s = *this; s.no_flinch = true; return s; }
+        constexpr Shot burns(int pct) const { Shot s = *this; s.burn_chance = pct; return s; }
         constexpr Shot of(int k) const              { Shot s = *this; s.kind = k; return s; }
         constexpr Shot dmg(int d) const             { Shot s = *this; s.damage = d; return s; }
         constexpr Shot fly(int speed_fp, int frames_) const { Shot s = *this; s.speed = speed_fp; s.life = frames_; return s; }
@@ -261,6 +286,23 @@ namespace battle
         bool summons_har_clone = false;
         bool in_stage_fs = false;
         int powered_fs = FS_NONE;
+
+        const Move* alt2 = nullptr;
+        bool summons_stove = false;
+        bool charges_cook = false;
+        bool charges_transform = false;
+        int teleport_frame = -1;
+        int teleport_dist = 0;
+        int absorb_cap = 1;
+        bool shoots_bag = false;
+
+        constexpr Move alt_move2(const Move* other) const { Move m = *this; m.alt2 = other; return m; }
+        constexpr Move summon_stove(int frame) const      { Move m = *this; m.tech_frame = frame; m.summons_stove = true; return m; }
+        constexpr Move charge_cook() const                { Move m = *this; m.charges_cook = true; return m; }
+        constexpr Move charge_transform() const           { Move m = *this; m.charges_transform = true; return m; }
+        constexpr Move teleports(int frame, int px) const { Move m = *this; m.teleport_frame = frame; m.teleport_dist = px; return m; }
+        constexpr Move absorb_limit(int cap) const        { Move m = *this; m.absorb_cap = cap; return m; }
+        constexpr Move fires_bag(int frame) const         { Move m = *this; m.shot_frame = frame; m.shoots_bag = true; return m; }
 
         constexpr Move() = default;
         constexpr Move(const char* n, int total_frames, int pose) : name(n), duration(total_frames), anim(pose) {}
@@ -483,6 +525,16 @@ namespace battle
         int bomb_timer = 0;
         int bomb_owner = -1;
         int bomb_dmg = 0;
+        const FighterStats* orig_stats = nullptr;
+        int transform_of = -1;
+        int transform_timer = 0;
+        int transform_charge = 0;
+        int cook_charge = 0;
+        int cooked_food = 0;          // 0 = none, 1 = Egg (10), 2 = Sausage (20), 3 = Steak (30)
+        Shot dain_bag[DAIN_BAG_MAX] = {};
+        int dain_bag_count = 0;
+        int dain_bag_dmg = 0;
+        int burn_timer = 0;
     };
 
     struct Projectile
@@ -509,6 +561,7 @@ namespace battle
         int x = 0, y = 0, w = BLOCK_W;
         int life = 0;
         int hp = BLOCK_HP;
+        bool is_stove = false;
     };
 
 
@@ -591,6 +644,7 @@ namespace battle
         Effect fx[MAX_EFFECTS];
         Ai ai[MAX_FIGHTERS];
         FighterStats clone_stats[2] = {};
+        FighterStats transformed_stats[2] = {};
         const FighterStats* waffle_ref_stats = nullptr;
         Events ev;
         unsigned rng = 1;
@@ -620,7 +674,8 @@ namespace battle
         int debug_cd = 0;
         int next_projectile_id = 0;
         int next_block_id = 0;
-
+        
+        
         // FNV-1a over everything that decides the fight. Both consoles must get the same value after the same
         // number of sim frames; if they don't, the simulation is not deterministic somewhere (lockstep netplay check).
         unsigned state_hash() const
@@ -636,6 +691,7 @@ namespace battle
                 mix(p.x16); mix(p.y16); mix(p.vx); mix(p.vy); mix(p.hp); mix(p.shield); mix(p.smash);
                 mix(p.state); mix(p.timer); mix(p.move_frame); mix(p.facing);
                 mix(p.har_charge); mix(p.har_power_timer); mix(p.bomb_timer);
+                mix(p.transform_of); mix(p.transform_timer); mix(p.transform_charge); mix(p.cook_charge); mix(p.cooked_food); mix(p.dain_bag_count); mix(p.burn_timer);
             }
             return h;
         }
@@ -680,6 +736,121 @@ namespace battle
             return 0;
         }
 
+        bool has_active_stove(int owner) const
+        {
+            for(const PlacedBlock& b : blocks)
+            {
+                if(b.active && b.is_stove && b.owner == owner) { return true; }
+            }
+            return false;
+        }
+
+        bool near_stove(int owner) const
+        {
+            const Fighter& p = f[owner];
+            const int px = p.x16 / FP;
+            const int py = p.y16 / FP;
+            for(const PlacedBlock& b : blocks)
+            {
+                if(b.active && b.is_stove && b.owner == owner &&
+                   abs_i(px - (b.x + b.w / 2)) <= 28 &&
+                   abs_i(py - (b.y + BLOCK_H)) <= 24)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void spawn_stove(int owner)
+        {
+            Fighter& p = f[owner];
+            int slot = 0;
+            for(int k = 0; k < MAX_BLOCKS; ++k)
+            {
+                if(!blocks[k].active) { slot = k; break; }
+                if(blocks[k].id < blocks[slot].id) { slot = k; }
+            }
+            int bx = p.x16 / FP + p.facing * 20 - BLOCK_W / 2;
+            if(bx < BODY_MARGIN) { bx = BODY_MARGIN; }
+            if(bx > stage.length - BODY_MARGIN - BLOCK_W) { bx = stage.length - BODY_MARGIN - BLOCK_W; }
+            int by = p.y16 / FP - BLOCK_H;
+            if(by < 24) { by = 24; }
+            if(by > stage.ground_y - BLOCK_H) { by = stage.ground_y - BLOCK_H; }
+
+            blocks[slot] = PlacedBlock{ true, next_block_id++, owner, bx, by, BLOCK_W, -1, DAIN_STOVE_HP, true };
+            spawn_effect(FX_DUST, (bx + BLOCK_W / 2) * FP, (by + BLOCK_H / 2) * FP, 12);
+        }
+
+        void do_teleport(int owner, int dist_px)
+        {
+            Fighter& p = f[owner];
+            const int hw = p.stats->body_w / 2;
+            spawn_effect(FX_DUST, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 10);
+
+            int nx = p.x16 / FP + p.facing * dist_px;
+            if(nx < BODY_MARGIN) { nx = BODY_MARGIN; }
+            if(nx > stage.length - BODY_MARGIN) { nx = stage.length - BODY_MARGIN; }
+
+            const int py = p.y16 / FP;
+            for(const PlacedBlock& b : blocks)
+            {
+                if(!b.active) { continue; }
+                if(py > b.y + 1 && py - p.stats->body_h < b.y + BLOCK_H - 1 &&
+                   nx + hw > b.x && nx - hw < b.x + b.w)
+                {
+                    nx = (p.facing > 0) ? (b.x - hw) : (b.x + b.w + hw);
+                }
+            }
+            if(nx < BODY_MARGIN) { nx = BODY_MARGIN; }
+            if(nx > stage.length - BODY_MARGIN) { nx = stage.length - BODY_MARGIN; }
+
+            p.x16 = nx * FP;
+            p.vx = 0;
+            spawn_effect(FX_SPARK, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 10);
+            ev.dash = true;
+        }
+
+        void begin_transform(int i)
+        {
+            Fighter& p = f[i];
+            const int src = non_clone_foe_of(i);
+            if(!f[src].active || !f[src].stats) { return; }
+
+            const int team = team_of(i);
+            transformed_stats[team] = *f[src].stats;
+            transformed_stats[team].max_hp = p.orig_stats ? p.orig_stats->max_hp : p.stats->max_hp;
+            transformed_stats[team].final_smash_move = p.orig_stats ? p.orig_stats->final_smash_move : p.stats->final_smash_move;
+            transformed_stats[team].spawns_crafting_table = false;
+
+            if(!p.orig_stats) { p.orig_stats = p.stats; }
+            p.stats = &transformed_stats[team];
+            p.transform_of = src;
+            p.transform_timer = DAIN_TRANSFORM_FRAMES;
+            p.jumps_left = p.stats->max_jumps;
+            spawn_effect(FX_SPARK, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 14);
+            ev.absorb = true;
+            ev.charged = true;
+        }
+
+        void end_transform(int i)
+        {
+            Fighter& p = f[i];
+            if(p.transform_of < 0) { return; }
+            if(p.holding >= 0) { release_grab(p.holding); }
+            cancel_move(p);
+            p.on_pig = false;
+            p.pig_hp = 0;
+            p.har_power_timer = 0;
+            p.har_charge = 0;
+            p.clone_charge = 0;
+            if(p.orig_stats) { p.stats = p.orig_stats; }
+            p.transform_of = -1;
+            p.transform_timer = 0;
+            p.state = p.on_ground ? ST_IDLE : ST_AIR;
+            spawn_effect(FX_DUST, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 14);
+        }
+
         void apply_final_smash_hit(int attacker_idx, int victim_idx, int damage, int kb_x, int kb_y, int stun,
                                    int heal = 0, int def_bonus = 0, int def_frames = 0)
         {
@@ -697,6 +868,8 @@ namespace battle
                 f[i].pig_hp = 0;
                 f[i].pig_hits = 0;
                 f[i].pig_hit_cd = 0;
+                f[i].cook_charge = 0;
+                f[i].transform_charge = 0;
                 if(f[i].state != ST_KO) { f[i].state = f[i].on_ground ? ST_IDLE : ST_AIR; }
             }
             for(Projectile& p : proj) { p.active = false; }
@@ -776,6 +949,7 @@ namespace battle
             {
                 f[i].active = true;
                 f[i].stats = stats[i];
+                f[i].orig_stats = stats[i];
                 f[i].x16 = spawn[i] * FP;
                 f[i].y16 = geometry.ground_y * FP;
                 f[i].on_ground = true;
@@ -1123,6 +1297,12 @@ namespace battle
                 return in;
             }
 
+            if(me.state == ST_ATTACK && me.move && (me.move->charges_cook || me.move->charges_transform))
+            {
+                if(adx > 46 && ady < 52) { in.special_held = true; }
+                return in;
+            }
+
             // Harue Focus Charge: hold B until charge_hold finishes or enemy rushes inside punish range!
             if(me.state == ST_ATTACK && me.move && me.move->charges_power)
             {
@@ -1323,7 +1503,10 @@ namespace battle
 
             const Move* down_b = s.moves ? s.moves->slot[SLOT_SPECIAL_DOWN] : nullptr;
             const bool can_reflect = down_b && down_b->reflect_end > 0 && me.har_power_timer == 0;
-            const bool can_absorb  = down_b && down_b->absorb_end > 0 && !me.has_stored;
+            const Move* neut_b_chk = s.moves ? s.moves->slot[SLOT_SPECIAL] : nullptr;
+            const bool stove_abs   = neut_b_chk && neut_b_chk->alt && neut_b_chk->alt->absorb_end > 0 &&
+                                     has_active_stove(self) && me.dain_bag_count < DAIN_BAG_MAX;
+            const bool can_absorb  = (down_b && down_b->absorb_end > 0 && !me.has_stored) || stove_abs;
 
             if(threat && threat_dist < 80 && threat->id != brain.absorb_handled)
             {
@@ -1335,7 +1518,7 @@ namespace battle
                 {
                     brain.handled_projectile = threat->id;
                     in.special = true;
-                    in.down = true;
+                    if(!stove_abs) { in.down = true; }
                     return in;
                 }
             }
@@ -1410,6 +1593,29 @@ namespace battle
                     in.special_held = true;
                     return in;
                 }
+            }
+
+            if(neut_b && neut_b->summons_stove && can_act && me.on_ground)
+            {
+                if(!has_active_stove(self) && adx > 44)
+                {
+                    in.special = true;
+                    return in;
+                }
+                if(has_active_stove(self) && near_stove(self) && me.dain_bag_count > 0 && me.cooked_food == 0 && adx > 64)
+                {
+                    in.special = true;
+                    in.special_held = true;
+                    return in;
+                }
+            }
+            if(down_b && down_b->charges_transform && can_act && me.on_ground && me.transform_of < 0 &&
+               adx > 105 && skill >= 35 && random_below(1000) < 6 + skill / 10)
+            {
+                in.special = true;
+                in.special_held = true;
+                in.down = true;
+                return in;
             }
 
             // 2b. Umbreon mining & crafting priority
@@ -1576,6 +1782,18 @@ namespace battle
                     const Move* jab_m = s.moves ? s.moves->slot[SLOT_JAB] : nullptr;
                     const int gun_range = (neut_b && neut_b->shot_frame >= 0) ? neut_b->shot.speed * neut_b->shot.life / FP : 0;
 
+                    if((me.cooked_food > 0 || me.dain_bag_count > 0) && fsmash && fsmash->shoots_bag && adx < 155 && random_below(100) < 10 + skill / 8)
+                    {
+                        in.move = toward; in.attack = true;
+                    }
+                    else if(up_b && up_b->shot_frame >= 0 && up_b->shot.homing && adx > 55 && random_below(100) < 4 + skill / 12)
+                    {
+                        in.up = true; in.special = true;
+                    }
+                    else if(side_b && side_b->teleport_frame >= 0 && adx > 75 && random_below(1000) < 8 + skill / 8)
+                    {
+                        in.move = toward; in.special = true;
+                    }
                     // Filip Throw Junk (B+Up) at mid-range (facing opponent!)
                     if(up_b && up_b->shot_list_count > 0 && grounded && adx >= 44 && adx <= 135 && random_below(100) < 4 + skill / 14)
                     {
@@ -1683,7 +1901,7 @@ namespace battle
             int sx16, sy16;             // where the hit spark appears
             bool stops_dash;
         };
-
+        PendingHit pending[MAX_FIGHTERS * MAX_HITBOXES * 2];
         int random_below(int limit)
         {
             rng ^= rng << 13;
@@ -1750,6 +1968,20 @@ namespace battle
             if(p.drop_timer > 0) { --p.drop_timer; }
             if(p.def_buff_timer > 0 && --p.def_buff_timer == 0) { p.def_buff_amount = 0; }
             if(p.har_power_timer > 0) { --p.har_power_timer; }
+            if(p.transform_timer > 0 && --p.transform_timer == 0)
+            {
+                end_transform(i);
+            }
+            if(p.burn_timer > 0)
+            {
+                --p.burn_timer;
+                if(p.burn_timer % DAIN_BURN_TICK == 0 && p.state != ST_KO && winner < 0)
+                {
+                    hurt(p, DAIN_BURN_DMG, 0, 0, 0, p.facing, nullptr, true);
+                    spawn_effect(FX_SPARK, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 8);
+                    check_winner();
+                }
+            }
             if(p.bomb_timer > 0 && --p.bomb_timer == 0)
             {
                 const int own = (p.bomb_owner >= 0 && p.bomb_owner < MAX_FIGHTERS) ? p.bomb_owner : (team_of(i) == 0 ? 1 : 0);
@@ -1902,6 +2134,72 @@ namespace battle
                     return;
                 }
             }
+            if(p.state == ST_ATTACK && p.move && p.move->charges_cook)
+            {
+                ++p.move_frame;
+                if(!in.special_held || winner >= 0 || !near_stove(i))
+                {
+                    if(!in.special_held && p.move_frame <= 10 && p.move->alt && winner < 0)
+                    {
+                        p.cook_charge = 0;
+                        begin_move(p, p.move->alt, true);
+                        return;
+                    }
+                    p.cook_charge = 0;
+                    p.move = nullptr;
+                    p.move_frame = 0;
+                    p.state = p.on_ground ? ST_IDLE : ST_AIR;
+                }
+                else
+                {
+                    ++p.cook_charge;
+                    if(p.cook_charge >= DAIN_COOK_FRAMES)
+                    {
+                        if(p.dain_bag_count >= 3 || p.dain_bag_dmg >= 16)      { p.cooked_food = 3; } // Steak (30 HP)
+                        else if(p.dain_bag_count == 2 || p.dain_bag_dmg >= 8) { p.cooked_food = 2; } // Sausage (20 HP)
+                        else                                                  { p.cooked_food = 1; } // Egg (10 HP)
+                        p.dain_bag_count = 0;
+                        p.dain_bag_dmg = 0;
+                        p.cook_charge = 0;
+                        p.move = nullptr;
+                        p.move_frame = 0;
+                        p.state = p.on_ground ? ST_IDLE : ST_AIR;
+                        spawn_effect(FX_SPARK, p.x16, p.y16 - (s.body_h * FP) / 2, 14);
+                        ev.eating = true;
+                        ev.absorb = true;
+                    }
+                    if(p.on_ground) { p.vx = approach(p.vx, 0, s.friction); }
+                    integrate(p, false, false);
+                    return;
+                }
+            }
+
+            if(p.state == ST_ATTACK && p.move && p.move->charges_transform)
+            {
+                ++p.move_frame;
+                if(!in.special_held || winner >= 0)
+                {
+                    p.transform_charge = 0;
+                    p.move = nullptr;
+                    p.move_frame = 0;
+                    p.state = p.on_ground ? ST_IDLE : ST_AIR;
+                }
+                else
+                {
+                    ++p.transform_charge;
+                    if(p.transform_charge >= DAIN_TRANSFORM_CHARGE)
+                    {
+                        p.transform_charge = 0;
+                        p.move = nullptr;
+                        p.move_frame = 0;
+                        p.state = p.on_ground ? ST_IDLE : ST_AIR;
+                        begin_transform(i);
+                    }
+                    if(p.on_ground) { p.vx = approach(p.vx, 0, s.friction); }
+                    integrate(p, false, false);
+                    return;
+                }
+            }
 
             if(p.state == ST_ATTACK)
             {
@@ -2043,8 +2341,29 @@ namespace battle
             const int slot = pick_slot(in, p);
             const Move* m = s.moves->slot[slot];
             if(!m) { return false; }
+            const int p_idx = &p - f;
+            if(slot == SLOT_SPECIAL && m->summons_stove)
+            {
+                if(has_active_stove(p_idx))
+                {
+                    if(near_stove(p_idx) && p.dain_bag_count > 0 && p.cooked_food == 0 && m->alt2)
+                    {
+                        m = m->alt2;    // dain_cook_move
+                    }
+                    else if(m->alt)
+                    {
+                        m = m->alt;     // dain_absorb
+                    }
+                }
+            }
+            else if(slot == SLOT_FSMASH && m->shoots_bag)
+            {
+                if(p.cooked_food > 0 && m->alt)          { m = m->alt; }   // dain_throw_food
+                else if(p.dain_bag_count > 0 && m->alt2) { m = m->alt2; }  // dain_shoot_bag
+            }
+
             if(m->charges_clone && p.hp <= CLONE_HP_COST) { return false; }
-            if(slot == SLOT_SPECIAL && s.spawns_crafting_table)
+            else if(slot == SLOT_SPECIAL && s.spawns_crafting_table)
             {
                 if(!p.on_ground)
                 {
@@ -2102,7 +2421,7 @@ namespace battle
                 p.vx = p.facing * d.vx;
                 p.vy = d.vy;
 
-                if(d.homing > 0)                                          // steer up or down toward the opponent (if they are ahead)
+                if(d.homing > 0)
                 {
                     const Fighter& op = f[foe_of(i)];
                     if((op.x16 - p.x16) * p.facing > 0)
@@ -2117,14 +2436,14 @@ namespace battle
                 p.driving = true;
                 floating = true;
             }
-            else if(p.driving)                                            // the dash just ended: throw most of its speed away
+            else if(p.driving)
             {
                 p.driving = false;
                 p.vx = p.vx * DRIVE_EXIT_PERCENT / 100;
                 p.vy = p.vy * DRIVE_EXIT_PERCENT / 100;
             }
 
-            if(m.leap_frame >= 0 && t == m.leap_frame)                    // thrown off the ground like a jump (gravity does the rest)
+            if(m.leap_frame >= 0 && t == m.leap_frame)
             {
                 p.vx = p.facing * m.leap_vx;
                 p.vy = m.leap_vy;
@@ -2154,6 +2473,7 @@ namespace battle
                 if(m.places_block) { spawn_block(i); ev.mining = true; }
                 if(m.places_tnt)   { spawn_tnt(i); ev.shot = true; }
                 if(m.summons_har_clone && !net_client) { spawn_har_clone(i); }
+                if(m.summons_stove) { spawn_stove(i); ev.mining = true; }
                 if(m.mounts_pig)
                 {
                     p.on_pig = true;
@@ -2168,9 +2488,47 @@ namespace battle
                 }
             }
 
+            if(m.teleport_frame >= 0 && t == m.teleport_frame)
+            {
+                do_teleport(i, m.teleport_dist);
+            }
+
             if(m.shot_frame >= 0 && t == m.shot_frame)
             {
-                if(m.flags & MF_USE_STORED) { if(p.has_stored) { throw_stored(i, m.power); } }
+                if(m.shoots_bag)
+                {
+                    if(p.cooked_food > 0)
+                    {
+                        const int fkind = (p.cooked_food == 3) ? PROJ_FOOD_STEAK :
+                                          (p.cooked_food == 2 ? PROJ_FOOD_SAUSAGE : PROJ_FOOD_EGG);
+                        const int fheal = p.cooked_food * 10;
+                        const int fdmg  = 2 + p.cooked_food * 6;
+                        const int b_pct = 30 + p.cooked_food * 15;
+                        const Shot food = Shot().of(fkind).dmg(fdmg).fly(fp(3.8), 65)
+                                                .size(14, 14).spawn(14, 14)
+                                                .launch(fp(3.0), fp(-2.0)).stun(18)
+                                                .heals_ally(fheal).burns(b_pct);
+                        spawn_shot(i, food, true);
+                        p.cooked_food = 0;
+                        ev.shot = true;
+                    }
+                    else if(p.dain_bag_count > 0)
+                    {
+                        static const int vy_off[3] = { 0, -fp(0.55), fp(0.55) };
+                        for(int k = 0; k < p.dain_bag_count; ++k)
+                        {
+                            Shot sh = p.dain_bag[k];
+                            if(sh.speed == 0) { sh.speed = fp(3.2); sh.life = 60; }
+                            sh.friendly_fire = false;
+                            spawn_shot_at(i, sh, p.x16 + p.facing * 14 * FP, p.y16 - 14 * FP,
+                                          p.facing * sh.speed, false, sh.vy + vy_off[k]);
+                        }
+                        p.dain_bag_count = 0;
+                        p.dain_bag_dmg = 0;
+                        ev.shot = true;
+                    }
+                }
+                else if(m.flags & MF_USE_STORED) { if(p.has_stored) { throw_stored(i, m.power); } }
                 else if(m.shot_list && m.shot_list_count > 0) { spawn_shot(i, m.shot_list[random_below(m.shot_list_count)]); ev.shot = true; }
                 else                        { spawn_shot(i, m.shot); ev.shot = true; }
             }
@@ -2675,7 +3033,7 @@ namespace battle
         {
             for(PlacedBlock& b : blocks)
             {
-                if(b.active && --b.life <= 0) { b.active = false; }
+                if(b.active && b.life > 0 && --b.life <= 0) { b.active = false; }
             }
         }
 
@@ -2845,7 +3203,8 @@ namespace battle
                         if(!f[ti].active || team_of(ti) == team_of(pr.owner) || f[ti].state == ST_KO) { continue; }
                         Fighter& target = f[ti];
                         const Move* tm = target.move;
-                        if(!target.has_stored && target.state == ST_ATTACK && tm && tm->absorb_end > tm->absorb_start &&
+                        const bool tnt_can_bag = (tm && tm->absorb_cap > 1) ? (target.dain_bag_count < tm->absorb_cap) : (!target.has_stored);
+                        if(tnt_can_bag && target.state == ST_ATTACK && tm && tm->absorb_end > tm->absorb_start &&
                            target.move_frame >= tm->absorb_start && target.move_frame < tm->absorb_end)
                         {
                             Rect catch_zone = hurtbox_of(target);
@@ -2853,8 +3212,16 @@ namespace battle
                             catch_zone.h += (ABSORB_MARGIN + 4) * 2;
                             if(overlaps(tbox, catch_zone))
                             {
-                                target.has_stored = true;
-                                target.stored = pr.shot;
+                                if(tm->absorb_cap > 1)
+                                {
+                                    target.dain_bag[target.dain_bag_count++] = pr.shot;
+                                    target.dain_bag_dmg += pr.shot.damage;
+                                }
+                                else
+                                {
+                                    target.has_stored = true;
+                                    target.stored = pr.shot;
+                                }
                                 pr.active = false;
                                 ev.absorb = true;
                                 if(tm->on_absorb)
@@ -2916,6 +3283,23 @@ namespace battle
                             pr.active = false;
                             continue;
                         }
+                    }
+                }
+
+                if(pr.shot.homing)
+                {
+                    const Fighter& tgt = f[foe_of(pr.owner)];
+                    if(tgt.active && tgt.state != ST_KO)
+                    {
+                        const int tx16 = tgt.x16;
+                        const int ty16 = tgt.y16 - (tgt.stats->body_h * FP) / 2;
+                        const int ddx = tx16 - pr.x16;
+                        const int ddy = ty16 - pr.y16;
+                        const int spd = pr.shot.speed > 0 ? pr.shot.speed : fp(2.4);
+                        const int want_vx = (abs_i(ddx) > abs_i(ddy)) ? (sign_i(ddx) * spd) : (sign_i(ddx) * spd * 2 / 3);
+                        const int want_vy = (abs_i(ddy) > abs_i(ddx)) ? (sign_i(ddy) * spd) : (sign_i(ddy) * spd * 2 / 3);
+                        pr.vx = approach(pr.vx, want_vx, 2);
+                        pr.vy = approach(pr.vy, want_vy, 2);
                     }
                 }
 
@@ -3011,7 +3395,8 @@ namespace battle
                         }
                     }
 
-                    if(sh.absorbable && !target.has_stored && target.state == ST_ATTACK && tm && tm->absorb_end > tm->absorb_start &&
+                    const bool can_bag = (tm && tm->absorb_cap > 1) ? (target.dain_bag_count < tm->absorb_cap) : (!target.has_stored);
+                    if(sh.absorbable && can_bag && target.state == ST_ATTACK && tm && tm->absorb_end > tm->absorb_start &&
                        target.move_frame >= tm->absorb_start && target.move_frame < tm->absorb_end)
                     {
                         Rect catch_zone = body;
@@ -3019,8 +3404,16 @@ namespace battle
                         catch_zone.h += ABSORB_MARGIN * 2;
                         if(overlaps(box, catch_zone))
                         {
-                            target.has_stored = true;
-                            target.stored = sh;
+                            if(tm->absorb_cap > 1)
+                            {
+                                target.dain_bag[target.dain_bag_count++] = sh;
+                                target.dain_bag_dmg += sh.damage;
+                            }
+                            else
+                            {
+                                target.has_stored = true;
+                                target.stored = sh;
+                            }
                             pr.active = false;
                             ev.absorb = true;
                             if(tm->on_absorb) { begin_move(target, tm->on_absorb, target.move_magic); }
@@ -3053,7 +3446,11 @@ namespace battle
                         }
 
                         hit(target, sh.damage, sh.kb_x, sh.kb_y, sh.hitstun, dir, pr.x16, pr.y16,
-                            sh.friendly_fire ? nullptr : &f[pr.owner]);
+                            sh.friendly_fire ? nullptr : &f[pr.owner], sh.no_flinch);
+                        if(sh.burn_chance > 0 && target.hp > 0 && target.state != ST_SHIELD && random_below(100) < sh.burn_chance)
+                        {
+                            target.burn_timer = DAIN_BURN_FRAMES;
+                        }
                         if(sh.weapon_scaled) { use_weapon_durability(f[pr.owner]); }
                         if(sh.boom > 0) { spawn_boom(pr.owner, pr.x16, pr.y16, sh.boom); }
                         hit_any = true;
@@ -3070,7 +3467,6 @@ namespace battle
         // applied afterwards, so two fighters that hit each other on the same frame BOTH get hit (a trade).
         void resolve_melee()
         {
-            PendingHit pending[MAX_FIGHTERS * MAX_HITBOXES * 2];
             int pending_count = 0;
 
             for(int a = 0; a < MAX_FIGHTERS; ++a)
@@ -3406,9 +3802,10 @@ namespace battle
             }
         }
 
-        void hit(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, int sx16, int sy16, Fighter* attacker = nullptr)
+        void hit(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, int sx16, int sy16,
+                 Fighter* attacker = nullptr, bool no_flinch = false)
         {
-            hurt(t, damage, kb_x, kb_y, stun, dir, attacker);
+            hurt(t, damage, kb_x, kb_y, stun, dir, attacker, no_flinch);
             spawn_effect(FX_SPARK, sx16, sy16, 10);
         }
 
@@ -3425,7 +3822,7 @@ namespace battle
         }
 
         // Damage goes through the defenses. A shield removes a LOT of it, but the boost fades as the shield drains.
-        void hurt(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, Fighter* attacker = nullptr)
+        void hurt(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, Fighter* attacker = nullptr, bool no_flinch = false)
         {
             if(t.state == ST_ATTACK && t.move && t.move->final_smash != FS_NONE) { return; }
             const FighterStats& s = *t.stats;
@@ -3460,7 +3857,7 @@ namespace battle
             if(guarding) { reduction += SHIELD_MAX_REDUCTION * t.shield / SHIELD_MAX; }
             if(reduction > 95) { reduction = 95; }
 
-            int dealt = damage * (100 - reduction) / 100;
+            int dealt = (no_flinch && !guarding) ? damage : (damage * (100 - reduction) / 100);
             if(dealt < 1 && damage > 0) { dealt = 1; }                    // there is always a little chip damage (a 0 damage hit only stuns)
 
             if(attacker && attacker != &t && attacker->stats->final_smash_move != nullptr && attacker->smash < SMASH_MAX)
@@ -3520,6 +3917,10 @@ namespace battle
                 t.shield -= dealt * SHIELD_HIT_COST;                      // taking hits wears the shield down faster
                 if(t.shield <= 0) { t.shield = 0; t.shield_locked = true; t.state = ST_IDLE; }
             }
+            else if(no_flinch)
+            {
+                ev.hit = true;
+            }
             else
             {
                 if (dealt >= 10){ ev.hitsmash = true;} else {ev.hit = true;}
@@ -3539,6 +3940,8 @@ namespace battle
             {
                 t.has_stored = false;
             }
+            t.cook_charge = 0;
+            t.transform_charge = 0;
             t.move = nullptr;
             t.move_frame = 0;
             t.driving = false;
