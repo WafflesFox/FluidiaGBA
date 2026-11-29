@@ -33,6 +33,17 @@
 #include "bn_sprite_items_harueslice_sword.h"
 #include "bn_sprite_items_dain.h"
 
+#include "bn_blending.h"
+#include "bn_sprite_items_ow_shadow.h"
+#include "bn_regular_bg_items_ow_clouds.h"
+#include "bn_regular_bg_items_ow_sunbeams.h"
+#include "bn_regular_bg_items_layer_1_sky.h"
+#include "bn_sprite_items_ow_tree.h"
+#include "bn_affine_bg_tiles_ptr.h"
+#include "bn_affine_bg_map_ptr.h"
+#include "bn_bg_palette_ptr.h"
+#include "bn_size.h"
+#include "bn_affine_bg_items_ow_3d_canvas.h"
 #include "bn_sprite_items_black_block.h"   // solid black 64x64, used by the screen transition
 #include "phone.h"
 #include "battle.h"
@@ -66,6 +77,7 @@
 #include "game_audio.h"
 #include "game_text_fx.h"
 #include "game_maps.h"
+#include "game_terrain.h"
 #include "game_stages.h"
 #include "game_map_gfx.h"
 #include "game_transition.h"
@@ -75,6 +87,8 @@
 #include "game_save.h"
 #include "game_npc_ai.h"
 #include "game_dialogue.h"
+#include "game_overworld_fx.h"
+#include "game_overworld_3d.h"
 #include "game_title.h"
 #include "game_char_select.h"
 #include "game_play.h"
@@ -95,5 +109,6 @@ int main()
     bn::sprite_text_generator text(common::variable_8x16_sprite_font);
 
     title_screen(text);
+    bn::core::update();
     game_screen(text);
 }

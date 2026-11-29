@@ -712,14 +712,14 @@ namespace battle
 
     constexpr Move dain_teleport = Move("Over Here", 20, ANIM_DAIN_TELE)
         .once_per_jump()
-        .teleports(6, 64);
+        .teleports(6, 75);
 
-    constexpr Move dain_shadow_ball = Move("Shadow Ball", 26, ANIM_DAIN_THROW)
+    constexpr Move dain_shadow_ball = Move("Shadow Ball", 60, ANIM_DAIN_THROW)
         .fires(8, Shot().of(PROJ_SHADOW_BALL)
-                        .dmg(3).fly(fp(2.4), 110).fan(fp(4.5))
-                        .size(12, 12).spawn(12, 16)
+                        .dmg(1).fly(fp(1.0), 100).fan(fp(3.5))
+                        .size(11, 11).spawn(12, 16)
                         .launch(0, 0).stun(0)
-                        .homing_shot().no_flinch_hit());
+                        .homing_shot().no_flinch_hit().heals_ally(2));
 
     constexpr Move dain_transform = Move("Mimicry", 1000, ANIM_STANCE)
         .charge_transform();
@@ -727,10 +727,10 @@ namespace battle
     constexpr Move dain_jab = Move("Pan Combo", 38, ANIM_DAIN_JAB)
         .hit(Hitbox().frames(4, 8)
                      .at(18, 14).size(22, 18)
-                     .dmg(3).launch(fp(0.4), 0).stun(14))
+                     .dmg(2).launch(fp(0.4), 0).stun(14))
         .hit(Hitbox().frames(14, 18)
                      .at(18, 14).size(22, 18)
-                     .dmg(3).launch(fp(0.4), 0).stun(14))
+                     .dmg(2).launch(fp(0.4), 0).stun(14))
         .hit(Hitbox().frames(24, 30)
                      .at(20, 14).size(24, 20)
                      .dmg(5).launch(fp(3.0), fp(-1.8)).stun(18));
@@ -744,7 +744,7 @@ namespace battle
     constexpr Move dain_fsmash = Move("Pan Slam", 44, ANIM_DAIN_FSMASH)
         .hit(Hitbox().frames(12, 18)
                      .at(24, 14).size(32, 22)
-                     .dmg(13).launch(fp(5.0), fp(-3.0)).stun(25))
+                     .dmg(8).launch(fp(5.0), fp(-3.0)).stun(25))
         .swaps_when_holding(&dain_throw_food)
         .alt_move2(&dain_shoot_bag)
         .fires_bag(-1);
@@ -752,7 +752,7 @@ namespace battle
     constexpr Move dain_usmash = Move("Pan Flip", 36, ANIM_DAIN_USMASH)
         .hit(Hitbox().frames(7, 14)
                      .at(10, 26).size(28, 30)
-                     .dmg(11).launch(fp(0.8), fp(-5.2)).stun(24));
+                     .dmg(6).launch(fp(0.8), fp(-5.2)).stun(24));
 
     constexpr Move dain_dsmash = Move("Double Pan", 42, ANIM_DAIN_DSMASH)
         .hit(Hitbox().frames(6, 12)
@@ -767,7 +767,7 @@ namespace battle
     constexpr Move dain_air_spin = Move("Pan Cyclone", 30, ANIM_DAIN_SPIN)
         .hit(Hitbox().frames(4, 18)
                      .at(0, 14).size(36, 26)
-                     .dmg(8).launch(fp(3.0), fp(-2.0)).stun(18));
+                     .dmg(13).launch(fp(3.0), fp(-2.0)).stun(18));
 
     constexpr Move dain_fs_start = Move("Chef Swarm", 34, ANIM_DAIN_FS)
         .dash(Drive().frames(4, 14).speed(fp(4.5), 0).stops_on_hit())

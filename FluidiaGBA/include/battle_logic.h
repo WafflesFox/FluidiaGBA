@@ -52,9 +52,9 @@ namespace battle
     constexpr int HAR_BOMB_DELAY = 120;
 
     // ---- Dain mechanics ----
-    constexpr int DAIN_STOVE_HP = 24;
+    constexpr int DAIN_STOVE_HP = 50;
     constexpr int DAIN_BAG_MAX = 3;
-    constexpr int DAIN_COOK_FRAMES = 60 * 2;       // 3 seconds held near stove
+    constexpr int DAIN_COOK_FRAMES = 60 * 1;       // 3 seconds held near stove
     constexpr int DAIN_TRANSFORM_CHARGE = 60 * 4;  // 5 seconds held for Down B
     constexpr int DAIN_TRANSFORM_FRAMES = 60 * 20; // 20 seconds transformed
     constexpr int DAIN_BURN_FRAMES = 60 * 3;       // 3 seconds burn status
@@ -122,7 +122,7 @@ namespace battle
         // Dain (dad)
         ANIM_DAIN_JAB, ANIM_DAIN_FSMASH, ANIM_DAIN_USMASH, ANIM_DAIN_DSMASH,
         ANIM_DAIN_SPIN, ANIM_DAIN_COOK, ANIM_DAIN_ABSORB, ANIM_DAIN_TELE,
-        ANIM_DAIN_THROW, ANIM_DAIN_FS
+        ANIM_DAIN_THROW, ANIM_DAIN_FS,
     };
 
     // Every button + direction combination is a SLOT. A fighter's MoveSet says which move sits in each slot.
@@ -196,6 +196,7 @@ namespace battle
         const char* label = nullptr;    // shown as text instead of a picture (until there are pictures for it)
         int boom = 0;               // > 0: when it hits (or lands) it explodes, with this much damage
         int spread = 0;
+        int amount = 0;
         int boom_accel = 0;
         bool weapon_scaled = false;
         bool friendly_fire = false;
@@ -229,6 +230,7 @@ namespace battle
         constexpr Shot hurts_everyone() const          { Shot s = *this; s.friendly_fire = true; return s; }
         constexpr Shot starts_final_smash(int id) const { Shot s = *this; s.final_smash = id; return s; }
         constexpr Shot heals_ally(int hp) const         { Shot s = *this; s.heal_ally = hp; return s; }
+        constexpr Shot amount_of(int n) const            { Shot s = *this; s.amount = n; return s; }
     };
 
     // The fighter FLIES for a while: gravity is off and the speed is forced (aqua jet).
@@ -402,6 +404,7 @@ namespace battle
         const Move* final_smash_move = nullptr; // starter move launched when SELECT is pressed with full meter
         bool spawns_crafting_table = false;
         bool electric_hits = false;             // true = this fighter's hits play the electric hit sounds (for immersion lol)
+        bool spawns_stove_oven = false;
     };
 
     // A small bonus from a companion that follows you but does not fight (main.cpp turns NPC traits into one of these).
@@ -504,7 +507,9 @@ namespace battle
         int grabbed_by = -1;
         int holding = -1;
         bool has_table = false;
+        bool has_stove = false;
         int table_x16 = 0, table_y16 = 0;
+        int stove_x16 = 0, stove_y16 = 0;
         int materials = 0;
         int weapon_tier = 0;
         int weapon_dur = 0;
@@ -962,6 +967,12 @@ namespace battle
                     f[i].has_table = true;
                     f[i].table_x16 = spawn[i] * FP;
                     f[i].table_y16 = geometry.ground_y * FP;
+                }
+                if(stats[i]->spawns_stove_oven)
+                {
+                    f[i].has_stove = true;
+                    f[i].stove_x16 = spawn[i] * FP;
+                    f[i].stove_y16 = geometry.ground_y * FP;
                 }
             }
         }
@@ -1602,10 +1613,16 @@ namespace battle
                     in.special = true;
                     return in;
                 }
-                if(has_active_stove(self) && near_stove(self) && me.dain_bag_count > 0 && me.cooked_food == 0 && adx > 64)
+                const int to_stove = (me.stove_x16 >= me.x16+8) ? 1 : -1;
+                if(has_active_stove(self) && near_stove(self) && me.dain_bag_count > 0 && adx > 20)
                 {
                     in.special = true;
                     in.special_held = true;
+                    return in;
+                }
+                else if(has_active_stove(self) && sign_i(dx) != to_stove && ((adx > 43 && me.dain_bag_count > 0) || (me.dain_bag_count > 1)))
+                {
+                    in.move = to_stove;
                     return in;
                 }
             }
@@ -3080,6 +3097,14 @@ namespace battle
                 spawn_shot_at(owner, shot, p.x16, p.y16 - shot.dy * FP, -shot.spread, apply_buff, shot.vy);
                 spawn_shot_at(owner, shot, p.x16, p.y16 - shot.dy * FP, 0, apply_buff, shot.vy - fp(0.4));
                 spawn_shot_at(owner, shot, p.x16, p.y16 - shot.dy * FP, shot.spread, apply_buff, shot.vy);
+                return;
+            }
+            if(shot.amount > 0)
+            {
+                for (int k = 0; k < shot.amount; ++k)
+                {
+                    spawn_shot_at(owner, shot, p.x16, p.y16 - shot.dy * FP, k*50, apply_buff, shot.vy - fp(0.4));
+                }
                 return;
             }
             spawn_shot_at(owner, shot, p.x16 + p.facing * shot.dx * FP, p.y16 - shot.dy * FP, p.facing * shot.speed, apply_buff, shot.vy);

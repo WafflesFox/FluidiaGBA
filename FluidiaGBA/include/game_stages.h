@@ -46,27 +46,6 @@ namespace
         { 240, 128, house_platforms, 1, 0, 0},
         { { &bn::regular_bg_items::layer_2_mountains, 25 }, { &bn::regular_bg_items::layer_3_hills, 50 }, { &bn::regular_bg_items::layer_4_forest, 100 } }, 3,
     };
-
-    const battle::StageDef& map_stage(int id)
-    {
-        switch(id)
-        {
-            case MAP_HOUSE:  return house_stage;
-            case MAP_WORLD2: return world2_stage;
-            case MAP_WORLD3: return world3_stage;
-            default:         return world_stage;
-        }
-    }
-
-    // the music of a battle on each map (until you have battle songs, it keeps the map's own)
-    const MusicTrack& battle_music(int id)
-    {
-        switch(id)
-        {
-            case MAP_WORLD: return battle_track;
-            default: return battle_track;        // later: return battle_track;
-        }
-    }
 }
 
 #endif

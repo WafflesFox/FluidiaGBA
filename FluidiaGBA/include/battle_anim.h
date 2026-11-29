@@ -383,7 +383,7 @@ namespace battle
             case ANIM_DAIN_TELE:
                 return sheet_frame(side, true) + 1;
             case ANIM_DAIN_THROW:
-                return sheet_frame(side, true) + (move_frame >= 8 ? 2 : 0);
+                return play_once(dain_hit_pan, 3, 4, 0, move_frame, true) + (side == DIR_LEFT ? dain_hit_pan_offset : 0);
             case ANIM_STANCE:   return sheet_frame(DIR_DOWN, false);
             default:            return sheet_frame(side, true);
         }

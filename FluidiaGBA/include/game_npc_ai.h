@@ -22,13 +22,6 @@ namespace
         return boxes_touch(nx, ny, ox, oy) && !boxes_touch(cx, cy, ox, oy);
     }
 
-    // ---- WHO COMES ALONG TO A BATTLE ----
-    // If NPCs are following you when a battle starts, only ONE of them takes part:
-    //   - one with fighting data joins your side (2 against 1)
-    //   - one without it can't fight, so it just gives you a buff from its traits (see buff_from_traits)
-    // With several followers, the first one that CAN fight is taken; if none can, the first one in the npc_defs table.
-    // The NPC you are fighting is never picked (it can't be on both sides). Returns an NPC id, or -1 for nobody.
-    // (Call it BEFORE park_npcs: that empties the list.)
     int pick_companion(const bn::ivector<Npc>& npcs, int foe_id)
     {
         int best = -1;
@@ -101,6 +94,7 @@ namespace
         const int ny = next_y.integer();
 
         if(!map_walkable(npc.map, nx, ny + FEET)) { return false; }
+        if(!terrain_npc_ok(npc.map, nx, ny + FEET)) { return false; }
 
         if(stay_near_home)
         {
