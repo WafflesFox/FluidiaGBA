@@ -11,7 +11,7 @@ namespace
 
     struct TPlateau { int tx0, ty0, tx1, ty1; };
     struct TRamp    { int tx0, ty0, tx1, ty1; int up; };
-    struct TBridge  { int tx0, ty0, tx1, ty1; };
+    struct TBridge  { int tx0, ty0, tx1, ty1; bool solid_under = false; };   // solid_under = water below, can't walk beneath
 
     struct TerrainDef
     {
@@ -22,10 +22,14 @@ namespace
 
     enum SurfKind { SK_GROUND, SK_PLATEAU, SK_RAMP, SK_BRIDGE };
 
-    // ---- the test scene ----
-    constexpr TPlateau world_plateaus[] = { { 24, 3, 27, 7 }, { 30, 3, 33, 7 } };
-    constexpr TRamp    world_ramps[]    = { { 22, 4, 24, 6, RIGHT }, { 33, 4, 35, 6, LEFT } };
-    constexpr TBridge  world_bridges[]  = { { 27, 4, 30, 6 } };
+    // ---- the scene (MAP_WORLD, see world_layout.h) ----
+    constexpr TPlateau world_plateaus[] = { { 8, 8, 11, 12 }, { 14, 8, 17, 12 } };
+    constexpr TRamp world_ramps[] =
+    {
+        { 6, 9, 8, 11, RIGHT }, { 17, 9, 19, 11, LEFT },          // up to / down from the plateau bridge
+        { 26, 32, 28, 34, RIGHT }, { 32, 32, 34, 34, LEFT },      // up to / down from the river bridge
+    };
+    constexpr TBridge world_bridges[] = { { 11, 9, 14, 11, false }, { 28, 32, 32, 34, true } };
 
     constexpr TerrainDef world_terrain =
     {
@@ -77,7 +81,7 @@ namespace
                 if(tx >= b.tx0 && tx < b.tx1 && ty >= b.ty0 && ty < b.ty1)
                 {
                     k = SK_BRIDGE;
-                    h = layer ? LEVEL_H : 0;        // on the deck, or underneath it
+                    h = layer ? LEVEL_H : (b.solid_under ? 999 : 0);   // 999 = water below: can't walk under it
                     found = true;
                 }
             }
@@ -109,6 +113,7 @@ namespace
     {
         int kind = SK_GROUND;
         z = terrain_height(t, layer, px, py, &kind);
+        if(z > LEVEL_H) { z = 0; }          // (the 999 "water under the bridge" value is never a real height)
         if(kind == SK_PLATEAU)     { layer = 1; }
         else if(kind == SK_GROUND) { layer = 0; }
         else if(kind == SK_RAMP)   { layer = (z * 2 >= LEVEL_H) ? 1 : 0; }
@@ -122,12 +127,13 @@ namespace
         for(int i = 0; i < t->bridge_count; ++i)
         {
             const TBridge& b = t->bridges[i];
+            if(b.solid_under) { continue; }                 // water under it: nobody walks there
             if(px >= b.tx0 * T && px < b.tx1 * T && py >= b.ty0 * T - 2 && py < b.ty1 * T + 6) { return true; }
         }
         return false;
     }
 
-    // NPCs stay on the ground: no plateaus, no ramps
+    // NPCs stay on the ground: no plateaus, no ramps, no river bridge
     inline bool terrain_npc_ok(int map_id, int px, int py)
     {
         const TerrainDef* t = map_terrain(map_id);

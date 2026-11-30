@@ -58,7 +58,7 @@
 #include "bn_regular_bg_items_house_interior.h"
 #include "bn_regular_bg_items_demo.h"
 #include "bn_regular_bg_items_demo_top.h"
-#include "world_map.h"              // namespace world
+#include "world_layout.h"              // namespace world
 #include "world2_map.h"             // namespace world2
 #include "house_interior_map.h"     // namespace house_interior
 #include "demo_map.h"

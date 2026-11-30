@@ -4,7 +4,7 @@
 namespace
 {
     constexpr uint32_t SAVE_MAGIC   = 0x464C5544;   // "FLUD": tells us SRAM holds OUR data
-    constexpr uint32_t SAVE_VERSION = 1;            // bump it when you change SaveData
+    constexpr uint32_t SAVE_VERSION = 2;            // bump it when you change SaveData
 
     struct SaveData
     {
