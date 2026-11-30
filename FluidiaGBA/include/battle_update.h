@@ -182,7 +182,22 @@
                                     any_smash_ready = true;
                                 }
                             }
-                            bn::bg_palettes::set_fade(bn::color(0, 0, 0), any_smash_ready ? bn::fixed(0.42) : bn::fixed(0));
+                            if(any_smash_ready)
+                            {
+                                bn::bg_palettes::set_fade(bn::color(0, 0, 0), bn::fixed(0.42));
+                            }
+                            else if(_tod == 1)
+                            {
+                                bn::bg_palettes::set_fade(bn::color(18, 7, 4), bn::fixed(0.28));
+                            }
+                            else if(_tod == 2)
+                            {
+                                bn::bg_palettes::set_fade(bn::color(1, 3, 12), bn::fixed(0.50));
+                            }
+                            else
+                            {
+                                bn::bg_palettes::set_fade(bn::color(0, 0, 0), bn::fixed(0));
+                            }
                         }
                     }
 

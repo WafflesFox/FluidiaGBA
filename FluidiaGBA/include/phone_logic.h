@@ -65,10 +65,100 @@ namespace phone
         }
         return count;
     }
+    enum TimeOfDay { TOD_DAY = 0, TOD_DUSK = 1, TOD_NIGHT = 2, TOD_COUNT = 3 };
+
     struct Options
     {
         bool battle_3d = true;
         bool battle_tint = true;
+        int time_override = -1;     // -1 = auto (in-game clock), 0..2 = debug override
+        bool rim_lighting = true;
+    };
+
+    struct GameClock
+    {
+        static constexpr int FRAMES_PER_MINUTE = 30;    // 0.5s/min -> 30s/hr -> 12 min/day
+        static constexpr int START_MINUTES = 8 * 60;    // 8:00 AM
+
+        int minutes = START_MINUTES;
+        int frame_acc = 0;
+
+        int hour() const   { return (minutes / 60) % 24; }
+        int minute() const { return minutes % 60; }
+
+        int time_of_day() const
+        {
+            const int h = hour();
+            if(h >= 6 && h < 17)  { return TOD_DAY; }
+            if(h >= 17 && h < 20) { return TOD_DUSK; }
+            if(h == 5)            { return TOD_DUSK; }
+            return TOD_NIGHT;
+        }
+
+        const char* phase_name() const
+        {
+            const int h = hour();
+            if(h == 5)            { return "DAWN"; }
+            if(h >= 6 && h < 17)  { return "DAY"; }
+            if(h >= 17 && h < 20) { return "DUSK"; }
+            return "NIGHT";
+        }
+
+        const char* next_phase_label() const
+        {
+            const int h = hour();
+            if(h == 5)            { return "DAY 6:00 AM"; }
+            if(h >= 6 && h < 17)  { return "DUSK 5:00 PM"; }
+            if(h >= 17 && h < 20) { return "NIGHT 8:00 PM"; }
+            return "DAWN 5:00 AM";
+        }
+
+        bool update()
+        {
+            if(++frame_acc < FRAMES_PER_MINUTE) { return false; }
+            frame_acc = 0;
+            const int prev_hour = hour();
+            minutes = (minutes + 1) % (24 * 60);
+            return hour() != prev_hour;
+        }
+
+        void add_hours(int delta)
+        {
+            int m = (minutes + delta * 60) % (24 * 60);
+            if(m < 0) { m += 24 * 60; }
+            minutes = m;
+            frame_acc = 0;
+        }
+
+        void format_12h(char* out) const
+        {
+            const int h24 = hour();
+            const int m = minute();
+            int h12 = h24 % 12;
+            if(h12 == 0) { h12 = 12; }
+            int n = 0;
+            if(h12 >= 10) { out[n++] = char('0' + h12 / 10); }
+            out[n++] = char('0' + h12 % 10);
+            out[n++] = ':';
+            out[n++] = char('0' + m / 10);
+            out[n++] = char('0' + m % 10);
+            out[n++] = ' ';
+            out[n++] = (h24 < 12) ? 'A' : 'P';
+            out[n++] = 'M';
+            out[n] = 0;
+        }
+
+        void format_24h(char* out) const
+        {
+            const int h = hour();
+            const int m = minute();
+            out[0] = char('0' + h / 10);
+            out[1] = char('0' + h % 10);
+            out[2] = ':';
+            out[3] = char('0' + m / 10);
+            out[4] = char('0' + m % 10);
+            out[5] = 0;
+        }
     };
 
     struct Stopwatch

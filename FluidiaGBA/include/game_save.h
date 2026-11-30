@@ -3,7 +3,8 @@
 namespace
 {
     constexpr uint32_t SAVE_MAGIC   = 0x464C5544;   // "FLUD"
-    constexpr uint32_t SAVE_VERSION = 3;
+    constexpr uint32_t SAVE_VERSION = 5;
+    constexpr int MAX_SAVE_OBJECTS  = 128;
 
     struct SaveData
     {
@@ -12,7 +13,9 @@ namespace
         int map;
         int player_x, player_y;
         int player_level;
+        int clock_minutes;
         NpcSave npcs[npc_count];
+        uint8_t obj_starts[MAX_SAVE_OBJECTS];
         uint32_t checksum;
     };
 
@@ -24,7 +27,7 @@ namespace
         return sum;
     }
 
-    void save_game(int map, int px, int py, int p_level)
+    void save_game(int map, int px, int py, int p_level, int clock_minutes)
     {
         SaveData d = {};
         d.magic = SAVE_MAGIC;
@@ -33,12 +36,15 @@ namespace
         d.player_x = px;
         d.player_y = py;
         d.player_level = p_level;
+        d.clock_minutes = clock_minutes;
         for(int i = 0; i < npc_count; ++i) { d.npcs[i] = npc_save[i]; }
+        const int n_obj = object_count < MAX_SAVE_OBJECTS ? object_count : MAX_SAVE_OBJECTS;
+        for(int i = 0; i < n_obj; ++i) { d.obj_starts[i] = obj_start_node[i]; }
         d.checksum = save_checksum(d);
         bn::sram::write(d);
     }
 
-    bool load_game(int& map, int& px, int& py, int& p_level)
+    bool load_game(int& map, int& px, int& py, int& p_level, int& clock_minutes)
     {
         SaveData d;
         bn::sram::read(d);
@@ -47,7 +53,10 @@ namespace
         px = d.player_x;
         py = d.player_y;
         p_level = d.player_level;
+        clock_minutes = (d.clock_minutes >= 0 && d.clock_minutes < 24 * 60) ? d.clock_minutes : (8 * 60);
         for(int i = 0; i < npc_count; ++i) { npc_save[i] = d.npcs[i]; }
+        const int n_obj = object_count < MAX_SAVE_OBJECTS ? object_count : MAX_SAVE_OBJECTS;
+        for(int i = 0; i < n_obj; ++i) { obj_start_node[i] = d.obj_starts[i]; }
         return true;
     }
 }

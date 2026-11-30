@@ -19,6 +19,7 @@ namespace
         const TileMapDef* tilemap = nullptr;
         const TreeDef* trees = nullptr;
         int tree_count = 0;
+        bool night_affected = true;
     };
 
     constexpr MapDef map_defs[MAP_COUNT] =
@@ -51,6 +52,7 @@ namespace
             house_warps, sizeof(house_warps) / sizeof(house_warps[0]),
             &house_track, &house_stage, &battle_track,
             ATM_SUNBEAMS,
+            nullptr, nullptr, 0, false,
         },
         {
             "Terrain Test",
@@ -75,6 +77,7 @@ namespace
     inline const battle::StageDef& map_stage(int id) { return *map_def(id).stage; }
     inline const MusicTrack& battle_music(int id) { return *map_def(id).btl_music; }
     inline bool map_is_tilemap(int id) { return map_def(id).tilemap != nullptr; }
+    inline bool map_night_affected(int id) { return map_def(id).night_affected; }
 
     inline bool map_walkable(int id, int px, int py)
     {
@@ -84,7 +87,9 @@ namespace
         if(px < 0 || py < 0 || px >= pw || py >= ph) { return false; }
         if(m.tilemap)
         {
-            return metatile_info(m.tilemap->ground[(py / T) * m.tilemap->tiles_w + (px / T)]).kind != TK_SOLID;
+            uint8_t gk = 0, gl = 0, bl = 0;
+            tm_cell_info(*m.tilemap, (py / T) * m.tilemap->tiles_w + (px / T), gk, gl, bl);
+            return gk != TK_SOLID;
         }
         return m.walkable[(py / T) * m.tiles_w + (px / T)] != 0;
     }
@@ -117,6 +122,13 @@ namespace
     {
         if(!map_is_tilemap(id)) { return 1; }
         return level >= 1 ? 1 : 2;
+    }
+
+    inline int map_bg_priority(int id, int px, int py_feet, int level)
+    {
+        const MapDef& m = map_def(id);
+        if(!m.tilemap) { return 1; }
+        return tm_bg_priority(*m.tilemap, px, py_feet, level);
     }
 
     inline const Warp* map_warps(int id, int& count)

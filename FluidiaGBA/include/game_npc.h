@@ -98,6 +98,7 @@ namespace
         int id;                        // index into npc_defs / npc_save
         const NpcDef* def;             // everything fixed about them: sprite sheet, dialogue...
         bn::sprite_ptr sprite;
+        bn::optional<bn::sprite_palette_ptr> pal;
         int map;                       // the map they are on right now
         bn::fixed x;                   // world position, same system as the player
         bn::fixed y;
@@ -129,7 +130,12 @@ namespace
             running(false),
             level(npc_save[npc_id].level)
         {
-            sprite.set_bg_priority(1);     // same layer as the player, so roofs and canopies cover them too
+            sprite.set_bg_priority(1);
+            if(bn::sprite_palettes::available_colors_count() >= 112)
+            {
+                pal = bn::sprite_palette_ptr::create_new(npc_defs[npc_id].sprite_item->palette_item());
+                sprite.set_palette(*pal);
+            }
             sprite.set_visible(false);     // hidden until the first frame puts them in the right place
         }
     };

@@ -43,6 +43,9 @@ namespace battle
         const bn::affine_bg_item* top_item = nullptr;   // the picture on top of the 3D ground (nullptr = flat 2D stage)
         bool top_warps = true;
         int top_stretch = 1;
+        int16_t light_x = -1;
+        int16_t light_y = 96;
+        uint8_t light_radius = 0;
     };
 
     // ---- things main.cpp can react to (sound effects) ----

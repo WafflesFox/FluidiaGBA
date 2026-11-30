@@ -26,13 +26,13 @@ namespace
         { 600, 128, world_platforms, 2, 0, 0 },
         { { &bn::regular_bg_items::battle_backdrop_16, 50 }, { &bn::regular_bg_items::layer_4_forest, 100, true } }, 2,
         nullptr, nullptr,                                  // floor/platform art: default grass + wood
-        &bn::affine_bg_items::battle_top_grass, true,//the 3D ground, if its warping, and how long it is
+        &bn::affine_bg_items::battle_top_grass, true, 1, 300, 96, 120,
     };
     constexpr battle::StageDef world2_stage =
     {
         { 480, 128, world2_platforms, 1, 0, 0 },
         { { &bn::regular_bg_items::layer_2_mountains, 25 }, { &bn::regular_bg_items::layer_3_hills, 60 } }, 2,
-        &bn::sprite_items::battle_floor_sand, &bn::sprite_items::battle_platform_sand,
+        &bn::sprite_items::battle_floor_sand, &bn::sprite_items::battle_platform_sand, nullptr, true, 1, 240, 96, 110,
     };
     constexpr battle::StageDef house_stage =
     {
@@ -44,7 +44,7 @@ namespace
     constexpr battle::StageDef world3_stage =
     {
         { 240, 128, house_platforms, 1, 0, 0},
-        { { &bn::regular_bg_items::layer_2_mountains, 25 }, { &bn::regular_bg_items::layer_3_hills, 50 }, { &bn::regular_bg_items::layer_4_forest, 100 } }, 3,
+        { { &bn::regular_bg_items::layer_2_mountains, 25 }, { &bn::regular_bg_items::layer_3_hills, 50 }, { &bn::regular_bg_items::layer_4_forest, 100 } }, 3, nullptr, nullptr, nullptr, true, 1, 120, 96, 90,
     };
 }
 

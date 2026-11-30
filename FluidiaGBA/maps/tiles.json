@@ -1,0 +1,266 @@
+[
+  {
+    "id": 0,
+    "name": "EMPTY",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 1,
+    "name": "GRASS",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 2,
+    "name": "FLOWER",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 3,
+    "name": "PATH",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 4,
+    "name": "STONE",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 5,
+    "name": "WATER",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 6,
+    "name": "FENCE_FLAT",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 7,
+    "name": "SIGN",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 8,
+    "name": "CLIFF_WALL_L",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 9,
+    "name": "CLIFF_WALL_M",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 10,
+    "name": "CLIFF_WALL_R",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 11,
+    "name": "CLIFF_SIDE_L",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 12,
+    "name": "CLIFF_SIDE_R",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 13,
+    "name": "CLIFF_TOP_N",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 14,
+    "name": "CLIFF_GRASS_1",
+    "kind": "FLAT",
+    "level": 1
+  },
+  {
+    "id": 15,
+    "name": "CLIFF_GRASS_2",
+    "kind": "FLAT",
+    "level": 2
+  },
+  {
+    "id": 16,
+    "name": "CLIFF_GRASS_3",
+    "kind": "FLAT",
+    "level": 3
+  },
+  {
+    "id": 17,
+    "name": "STAIRS_0->1",
+    "kind": "STAIRS",
+    "level": 0
+  },
+  {
+    "id": 18,
+    "name": "STAIRS_1->2",
+    "kind": "STAIRS",
+    "level": 1
+  },
+  {
+    "id": 19,
+    "name": "STAIRS_2->3",
+    "kind": "STAIRS",
+    "level": 2
+  },
+  {
+    "id": 20,
+    "name": "RAMP_E_0->1",
+    "kind": "STAIRS",
+    "level": 0
+  },
+  {
+    "id": 21,
+    "name": "RAMP_W_0->1",
+    "kind": "STAIRS",
+    "level": 0
+  },
+  {
+    "id": 22,
+    "name": "RAMP_E_1->2",
+    "kind": "STAIRS",
+    "level": 1
+  },
+  {
+    "id": 23,
+    "name": "RAMP_W_1->2",
+    "kind": "STAIRS",
+    "level": 1
+  },
+  {
+    "id": 24,
+    "name": "BRIDGE_L",
+    "kind": "BRIDGE",
+    "level": 1
+  },
+  {
+    "id": 25,
+    "name": "BRIDGE_M",
+    "kind": "BRIDGE",
+    "level": 1
+  },
+  {
+    "id": 26,
+    "name": "BRIDGE_R",
+    "kind": "BRIDGE",
+    "level": 1
+  },
+  {
+    "id": 27,
+    "name": "BRIDGE_SHADE",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 28,
+    "name": "RAMP_E_2->3",
+    "kind": "STAIRS",
+    "level": 2
+  },
+  {
+    "id": 29,
+    "name": "RAMP_W_2->3",
+    "kind": "STAIRS",
+    "level": 2
+  },
+  {
+    "id": 30,
+    "name": "WARP_PAD",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 31,
+    "name": "CLIFF_PATH_1",
+    "kind": "FLAT",
+    "level": 1
+  },
+  {
+    "id": 32,
+    "name": "ROOF_TL",
+    "kind": "ROOF",
+    "level": 0
+  },
+  {
+    "id": 33,
+    "name": "ROOF_TM",
+    "kind": "ROOF",
+    "level": 0
+  },
+  {
+    "id": 34,
+    "name": "ROOF_TR",
+    "kind": "ROOF",
+    "level": 0
+  },
+  {
+    "id": 35,
+    "name": "ROOF_CHIM",
+    "kind": "ROOF",
+    "level": 0
+  },
+  {
+    "id": 36,
+    "name": "ROOF_BL",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 37,
+    "name": "ROOF_BM",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 38,
+    "name": "ROOF_BR",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 39,
+    "name": "ROOF_WIN",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 40,
+    "name": "HOUSE_WL",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 41,
+    "name": "HOUSE_DOOR",
+    "kind": "FLAT",
+    "level": 0
+  },
+  {
+    "id": 42,
+    "name": "HOUSE_WR",
+    "kind": "SOLID",
+    "level": 0
+  },
+  {
+    "id": 43,
+    "name": "HOUSE_TRIM",
+    "kind": "SOLID",
+    "level": 0
+  }
+]

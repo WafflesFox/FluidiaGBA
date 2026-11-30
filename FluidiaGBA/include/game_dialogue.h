@@ -56,6 +56,7 @@ namespace
     {
         Npc* npc = nullptr;
         const MapObjectDef* obj = nullptr;
+        int obj_id = -1;
         int node = 0;
         int page = 0;
         int total_pages = 1;
@@ -75,6 +76,7 @@ namespace
     {
         c.npc = nullptr;
         c.obj = nullptr;
+        c.obj_id = -1;
         c.portrait.reset();
         c.text_sprites.clear();
         c.choice_sprites.clear();
@@ -172,6 +174,10 @@ namespace
             }
             if(node.set_start >= 0) { npc.start_node = node.set_start; }
         }
+        else if(c.obj && c.obj_id >= 0 && c.obj_id < object_count)
+        {
+            if(node.set_start >= 0) { obj_start_node[c.obj_id] = uint8_t(node.set_start); }
+        }
 
         // Update 64x64 Portrait sitting on top of the left side of the chat box
         const bn::sprite_item* p_item = c.npc ? c.npc->def->portrait : nullptr;
@@ -229,6 +235,7 @@ namespace
     void start_conversation(Conversation& c, Npc& npc, int player_x, int player_y, bn::sprite_text_generator& text)
     {
         c.obj = nullptr;
+        c.obj_id = -1;
         c.npc = &npc;
         c.node = npc.start_node;
         face_player(npc, player_x, player_y);
@@ -240,7 +247,8 @@ namespace
     {
         c.npc = nullptr;
         c.obj = &obj;
-        c.node = obj.start_node;
+        c.obj_id = &obj - object_defs;
+        c.node = (c.obj_id >= 0 && c.obj_id < object_count) ? int(obj_start_node[c.obj_id]) : obj.start_node;
         open_chat_box(c);
         show_node(c, text);
     }

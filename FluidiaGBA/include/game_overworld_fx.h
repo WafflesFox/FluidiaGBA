@@ -62,6 +62,15 @@ namespace
             }
         }
 
+        void set_night(bool night)
+        {
+            bn::blending::set_transparency_alpha(night ? bn::fixed(0.48) : bn::fixed(0.35));
+            if(_atm_bg && _atm_kind == ATM_CLOUDS)
+            {
+                _atm_bg->set_visible(!night);
+            }
+        }
+
         void clear()
         {
             _atm_bg.reset();
@@ -133,7 +142,7 @@ namespace
 
             ensure_shadow(_p_shadow);
             _p_shadow->set_bg_priority(player_prio);
-            _p_shadow->set_position(px - icx, py - icy + 3);
+            _p_shadow->set_position(px - icx, py - icy + 11);
 
             while(_npc_shadows.size() < npcs.size())
             {
@@ -147,9 +156,9 @@ namespace
 
             for(int i = 0; i < npcs.size(); ++i)
             {
-                const int nprio = map_bg_priority(map_id, npcs[i].level);
+                const int nprio = map_bg_priority(map_id, npcs[i].x.integer(), npcs[i].y.integer() + FEET, npcs[i].level);
                 _npc_shadows[i].set_bg_priority(nprio);
-                _npc_shadows[i].set_position(npcs[i].x - icx, npcs[i].y - icy + 3);
+                _npc_shadows[i].set_position(npcs[i].x - icx, npcs[i].y - icy + 11);
                 if(!frozen && npcs[i].running && ((_tick + i * 5) % 14 == 0))
                 {
                     spawn_dust(npcs[i].x, npcs[i].y + 12, nprio);

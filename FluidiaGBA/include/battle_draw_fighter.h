@@ -229,6 +229,20 @@
                 {
                     v.pal->set_fade(bn::color(6, 12, 31), bn::fixed(0.35));
                 }
+                else if(_tod != 0)
+                {
+                    const bn::color amb = (_tod == 1) ? bn::color(18, 7, 4) : bn::color(1, 3, 12);
+                    bn::fixed dark = (_tod == 1) ? bn::fixed(0.26) : bn::fixed(0.48);
+                    if(_stage && _stage->light_radius > 0 && _stage->light_x >= 0)
+                    {
+                        const int dx = fx - _stage->light_x;
+                        const int dy = (fy - s.body_h / 2) - _stage->light_y;
+                        const int d2 = dx * dx + dy * dy;
+                        const int r2 = int(_stage->light_radius) * int(_stage->light_radius);
+                        if(d2 < r2) { dark = dark * d2 / r2; }
+                    }
+                    v.pal->set_fade(amb, dark);
+                }
                 else
                 {
                     v.pal->set_fade(bn::color(0, 0, 0), 0);

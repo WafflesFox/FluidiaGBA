@@ -16,13 +16,19 @@ namespace
         bn::fixed y = 11 * T;
         int current_map = MAP_HOUSE;
         int player_level = 0;
-        int saved_map, saved_x, saved_y, saved_level;
-        if(load_game(saved_map, saved_x, saved_y, saved_level))
+        phone::GameClock clock;
+        int last_saved_hour = clock.hour();
+        init_npc_saves();
+        init_object_saves();
+        int saved_map, saved_x, saved_y, saved_level, saved_clock;
+        if(load_game(saved_map, saved_x, saved_y, saved_level, saved_clock))
         {
             current_map = saved_map;
             x = saved_x;
             y = saved_y;
             player_level = saved_level;
+            clock.minutes = saved_clock;
+            last_saved_hour = clock.hour();
         }
         else
         {
@@ -49,18 +55,20 @@ namespace
         int timer = 0;
         int shown = first_frame(dir, false);
         bn::sprite_ptr waffle = bn::sprite_items::waffle.create_sprite(0, 0, shown);
+        bn::sprite_palette_ptr waffle_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
+        waffle.set_palette(waffle_pal);
         waffle.set_bg_priority(1); // frontshot the tree (between the ground and the roofs)
         bool paused = true;
 
         const int feet = 12;   // check the ground at the players feet, not the middle of the sprite
         
-        init_npc_saves();
         bn::vector<Npc, 8> npcs;
         spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
 
         BN_DATA_EWRAM static OverworldMap ow_map;
         BN_DATA_EWRAM static TreePool ow_trees;
         BN_DATA_EWRAM static ObjectPool ow_objects;
+        BN_DATA_EWRAM static OverworldLighting ow_lighting;
         BN_DATA_EWRAM static OverworldFx ow_fx;
         ow_fx.setup(current_map);
         ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
@@ -73,13 +81,19 @@ namespace
         BN_DATA_EWRAM static phone::Phone phone_ui;     // static: it is big, so it lives in normal memory, not on the small stack
         BN_DATA_EWRAM static battle::Battle battle_ui;
         bool debug_mode = false;
+        auto current_tod = [&]() -> int
+        {
+            if(debug_mode && phone_ui.settings().time_override >= 0)
+            {
+                return phone_ui.settings().time_override;
+            }
+            return clock.time_of_day();
+        };
         bn::vector<bn::sprite_ptr, 8> debug_text_sprites;
         DebugHud debug_hud;                   // RAM / stack / sprite counters, drawn while debug_mode is on
         net::LinkSession net_session;
         bn::sprite_ptr remote_waffle = bn::sprite_items::waffle.create_sprite(0, 0, first_frame(DOWN, false));
-        bn::sprite_palette_ptr remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
-        remote_pal.set_fade(bn::color(6, 18, 31), 0.35);
-        remote_waffle.set_palette(remote_pal);
+        bn::optional<bn::sprite_palette_ptr> remote_pal;
         remote_waffle.set_bg_priority(1);
         remote_waffle.set_visible(false);
         bn::fixed remote_draw_x = 0;
@@ -224,7 +238,7 @@ namespace
             }
             else if(bn::keypad::l_pressed() && !bn::keypad::select_held() && !bn::keypad::r_held() && !paused && trans_phase == 0 && !talk.active())
             {
-                phone_ui.open(text);
+                phone_ui.open(text, debug_mode, &clock);
             }
             
             if(bn::keypad::start_pressed() && !phone_ui.active() && !battle_ui.active())
@@ -415,6 +429,11 @@ namespace
                 else if(talk.active())
                 {
                     update_conversation(talk, text);
+                    if(!talk.active())
+                    {
+                        last_saved_hour = clock.hour();
+                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
+                    }
                     if(!talk.active() && talk.battle_npc >= 0)
                     {
                         battle_npc = talk.battle_npc;
@@ -503,6 +522,7 @@ namespace
                         ow_objects.clear();
                         waffle.set_visible(false);
                         remote_waffle.set_visible(false);
+                        ow_lighting.clear();
                         ow_fx.clear();
                         park_npcs(npcs);
                         text_sprites.clear();
@@ -562,7 +582,7 @@ namespace
                         if(synced)
                         {
                             music.play(battle_music(btl_map));
-                            battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint);
+                            battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(btl_map) ? current_tod() : 0);
                             battle_ui.start(*playable_fighters[p1_pick], *playable_fighters[p2_pick], map_stage(btl_map),
                                             blocks, text, btl_seed, nullptr, battle::Buff(), nullptr, false,
                                             &net_session, net_session.my_id, &waffle_fighter);
@@ -609,7 +629,8 @@ namespace
                         ow_trees.clear();
                         ow_objects.clear();
                         waffle.set_visible(false);
-                        ow_fx.clear();
+                        ow_fx.clear();ow_lighting.clear();
+                        
                         park_npcs(npcs);                              // free the NPC sprites too: the battle needs their video memory
                         text_sprites.clear();
                         debug_text_sprites.clear();
@@ -666,7 +687,7 @@ namespace
                             sfx(1);
                             dbg_lvl_text.clear();
                         }
-                        battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint);
+                        battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(current_map) ? current_tod() : 0);
                         battle_ui.start(waffle_fighter, *foe.fight, map_stage(current_map), blocks, text, unsigned(random_int(60000) + 1), partner, buff, bystander, debug_mode, nullptr, -1, &waffle_fighter);
                         if(debug_mode) { battle_ui.set_cpu_skill(cpu_skill); }
                         battle_npc = -1;
@@ -680,7 +701,8 @@ namespace
                         x = w.dest_x;
                         y = w.dest_y;
                         player_level = map_default_level(current_map, x.integer(), y.integer() + feet);
-                        save_game(current_map, x.integer(), y.integer(), player_level);
+                        last_saved_hour = clock.hour();
+                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
 
                         ow_map.unload();
                         ow_trees.clear();
@@ -721,9 +743,9 @@ namespace
                 const int map_w = map_width(current_map);
                 const int map_h = map_height(current_map);
                 const bool ow_frozen = paused || phone_ui.active() || talk.active() || trans_phase != 0;
-                const int player_prio = map_bg_priority(current_map, player_level);
+                const int player_prio = map_bg_priority(current_map, x.integer(), y.integer() + feet, player_level);
                 const int remote_lvl = map_default_level(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet);
-                const int remote_prio = map_bg_priority(current_map, remote_lvl);
+                const int remote_prio = map_bg_priority(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet, remote_lvl);
 
                 ow_fx.update(x, y, dir, moving, running, map_w, map_h, npcs,
                              player_prio, current_map,
@@ -745,7 +767,7 @@ namespace
                 {
                     n.sprite.set_visible(true);
                     n.sprite.set_position(n.x - icx, n.y - icy);
-                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.level));
+                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.x.integer(), n.y.integer() + feet, n.level));
                     n.sprite.set_z_order(-(n.y.integer() + feet));
                 }
 
@@ -808,6 +830,12 @@ namespace
 
                 if(net_session.just_connected)
                 {
+                    if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 32)
+                    {
+                        remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
+                        remote_pal->set_fade(bn::color(6, 18, 31), 0.35);
+                        remote_waffle.set_palette(*remote_pal);
+                    }
                     sfx(12);
                     conn_text_sprites.clear();
                     text.set_left_alignment();
@@ -817,7 +845,29 @@ namespace
                 }
                 if(conn_banner_timer > 0 && --conn_banner_timer == 0) { conn_text_sprites.clear(); }
             }
-            debug_hud.update(text, debug_mode);
+            if(!battle_ui.active())
+            {
+                if(!paused)
+                {
+                    clock.update();
+                    if(trans_phase == 0 && clock.hour() != last_saved_hour)
+                    {
+                        last_saved_hour = clock.hour();
+                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
+                    }
+                }
+                const int icx = ow_fx.cam_x.integer();
+                const int icy = ow_fx.cam_y.integer();
+                const int p_prio = map_bg_priority(current_map, x.integer(), y.integer() + feet, player_level);
+                const int p_z = -(y.integer() + feet);
+                const int tod = current_tod();
+                const bool rim_on = phone_ui.settings().rim_lighting;
+                ow_fx.set_night(map_night_affected(current_map) && tod == phone::TOD_NIGHT);
+                ow_lighting.update(current_map, tod, rim_on, ow_anim_tick, icx, icy,
+                                   x.integer(), y.integer(), player_level, shown, p_prio, p_z,
+                                   waffle_pal, npcs, ow_trees, ow_objects);
+            }
+            debug_hud.update(text, debug_mode && !phone_ui.active() && !talk.active());
             music.update();
             bn::core::update();
         }

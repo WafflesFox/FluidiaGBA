@@ -12,8 +12,21 @@ namespace
     class TreePool
     {
     public:
+        void set_tint(bn::color col, bn::fixed intensity)
+        {
+            if(!_pal)
+            {
+                for(Slot& s : _slots)
+                {
+                    if(s.sprite) { _pal = s.sprite->palette(); break; }
+                }
+            }
+            if(_pal) { _pal->set_fade(col, intensity); }
+        }
+
         void clear()
         {
+            if(_pal) { _pal->set_fade(bn::color(0, 0, 0), 0); _pal.reset(); }
             for(Slot& s : _slots)
             {
                 s.sprite.reset();
@@ -78,6 +91,7 @@ namespace
         };
 
         Slot _slots[MAX_VISIBLE_TREES];
+        bn::optional<bn::sprite_palette_ptr> _pal;
 
         static bool onscreen(const TreeDef& tr, int cam_x, int cam_y)
         {

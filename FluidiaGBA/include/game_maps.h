@@ -32,9 +32,9 @@ namespace
 
     constexpr Warp world_warps[] =
     {
-        door_warp(41, 41, MAP_HOUSE,  7, 11),
-        edge_warp(world::tiles_w - 1, 32, 2, MAP_WORLD2, 3, 32),
-        edge_warp(0,                  32, 2, MAP_WORLD3, world::tiles_w - 3, 32),
+        door_warp(41, 41, MAP_HOUSE, 7, 11),
+        edge_warp(63, 32, 2, MAP_WORLD2, 3, 32),
+        edge_warp(0, 32, 2, MAP_WORLD3, 61, 32),
     };
 
     constexpr Warp world3_warps[] =

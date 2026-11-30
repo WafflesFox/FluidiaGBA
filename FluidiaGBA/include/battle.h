@@ -119,7 +119,7 @@ namespace battle
         // +1 = the player won, -1 = the player lost (read it after active() turns false)
         int result() const { return _result; }
         void set_cpu_skill(int skill) { _fight.debug_ai_skill = skill; }
-        void set_options(bool use_3d, bool use_tint) { _use_3d = use_3d; _use_tint = use_tint; }
+        void set_options(bool use_3d, bool use_tint, int tod = 0) { _use_3d = use_3d; _use_tint = use_tint; _tod = tod; }
         void start(const FighterDef& player, const FighterDef& enemy, const StageDef& stage,
                    bn::ivector<bn::sprite_ptr>& covering_blocks, bn::sprite_text_generator& text, unsigned seed,
                    const FighterDef* partner = nullptr, const Buff& buff = Buff(),
@@ -315,6 +315,7 @@ namespace battle
         bool _debug_enabled = false;
         bool _use_3d = true;
         bool _use_tint = true;
+        int _tod = 0;
         int _floor_stretch = 1;
         int _dbg_cursor = 0;
         bn::vector<bn::sprite_ptr, 6> _dbg_box;

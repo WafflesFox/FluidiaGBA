@@ -5,67 +5,21 @@ namespace
 {
     struct MapObjectDef
     {
-        const char* name;                     // header shown in dialogue box (nullptr = non-interactable prop/fence)
-        int map;                              // MapId
-        int x, y;                             // world pixel anchor (base Y used for Z-sorting!)
-        int level;                            // elevation level (0..3)
-        const DialogueNode* nodes;            // dialogue lines / choices (nullptr if non-interactable)
+        const char* name;
+        int map;
+        int x, y;
+        int level;
+        const DialogueNode* nodes;
         int start_node = 0;
-        const bn::sprite_item* sprite_item = nullptr; // nullptr = tilemap art (0 sprites)
+        const bn::sprite_item* sprite_item = nullptr;
         int sprite_frame = 0;
-        int anim_frames = 1;                  // >1 = animated sprite
-        int anim_speed = 12;                  // frames per animation step
-        int anchor_dy = 0;                    // sprite Y offset from base y (negative raises sprite above base)
-        int16_t col_hw = 0;                   // solid collision half-width (0 = non-solid)
-        int16_t col_hu = 0;                   // solid collision pixels ABOVE y
-        int16_t col_hd = 0;                   // solid collision pixels BELOW y
-    };
-
-    // ---- OBJECT DIALOGUES ----
-    constexpr DialogueNode sign_plaza_nodes[] =
-    {
-        say("Welcome to Central Plaza! West leads to Terrain Test, East leads to Second World, and North climbs the Cliff Bridge Trail."),
-    };
-
-    constexpr DialogueNode sign_house_nodes[] =
-    {
-        say("WAFFLES' HOUSE - A cozy cottage in the valley. Step inside anytime to see Harue and Dain!"),
-    };
-
-    constexpr DialogueNode sign_cliff_nodes[] =
-    {
-        say("CLIFF TRAIL: Climb 3 elevation levels to reach the summit! Cross the Lv.1 bridge, or walk right underneath it on Lv.0."),
-    };
-
-    constexpr Choice fountain_choices[] = { { "Toss coin", 1 }, { "Just admire", 2 } };
-    constexpr DialogueNode fountain_nodes[] =
-    {
-        ask("The Central Plaza Fountain sparkles with cool spring water. Make a wish?", fountain_choices),
-        say("Plink! You tossed a shiny coin into the clear basin. Good luck awaits!"),
-        say("You watch the water dance in the breeze."),
-    };
-
-    constexpr DialogueNode crate_nodes[] =
-    {
-        say("A sturdy supply crate packed with bandages, berries, and spare sparring gloves."),
-    };
-
-    constexpr Choice chest_choices[] = { { "Open it", 1 }, { "Leave it", 2 } };
-    constexpr DialogueNode chest_nodes[] =
-    {
-        ask("An old treasure chest resting on the Lv.1 cliff overlook! Open it?", chest_choices),
-        say("Creak... Inside is a single shiny pebble! Honestly, kind of a vibe."),
-        say("Better leave it for whoever left it here."),
-    };
-
-    constexpr DialogueNode campfire_nodes[] =
-    {
-        say("A crackling campfire warming the shaded grotto beneath the bridge. Careful not to step in it!"),
-    };
-
-    constexpr DialogueNode monument_nodes[] =
-    {
-        say("SUMMIT MONUMENT (Lv.3): Congratulations on reaching the highest peak in Fluidia!"),
+        int anim_frames = 1;
+        int anim_speed = 12;
+        int anchor_dy = 0;
+        int16_t col_hw = 0;
+        int16_t col_hu = 0;
+        int16_t col_hd = 0;
+        bool night_affected = true;
     };
 
     constexpr DialogueNode house_bed_nodes[] =
@@ -73,95 +27,87 @@ namespace
         say("A comfy bed in the corner. Tempting... maybe after one more battle!"),
     };
 
-    // ---- COMPACT HELPERS ----
-    constexpr MapObjectDef make_sign(int map, int tx, int ty, int level, const DialogueNode* nodes)
-    {
-        return MapObjectDef{ "SIGN:", map, tx * T + T / 2, ty * T + T / 2, level, nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8 };
-    }
+    constexpr DialogueNode ed_obj_0_nodes[] = {
+        say("Welcome to Central Plaza! West leads to Terrain Test, East leads to Second World, and North climbs the Cliff Bridge Trail.", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr DialogueNode ed_obj_1_nodes[] = {
+        say("WAFFLES' HOUSE - A cozy cottage in the valley. Step inside anytime to see Harue and Dain!", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr DialogueNode ed_obj_2_nodes[] = {
+        say("CLIFF TRAIL: Climb 3 elevation levels to reach the summit! Cross the Lv.1 bridge, or walk right underneath it on Lv.0.", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr Choice ed_obj_3_s0_choices[] = { { "Toss coin", 1 }, { "Just admire", 2 } };
+    constexpr DialogueNode ed_obj_3_nodes[] = {
+        ask("The Central Plaza Fountain sparkles with cool spring water. Make a wish?", ed_obj_3_s0_choices),
+        say("Plink! You tossed a shiny coin into the clear basin. Good luck awaits!", DLG_END, ACT_NONE, DLG_KEEP),
+        say("You watch the water dance in the breeze.", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr Choice ed_obj_4_s0_choices[] = { { "Touch it?", 1 }, { "Leave it", 2 } };
+    constexpr DialogueNode ed_obj_4_nodes[] = {
+        ask("A sturdy supply crate packed with bandages, berries, and spare sparring gloves.", ed_obj_4_s0_choices),
+        say("Nothing happened.", DLG_END, ACT_NONE, DLG_KEEP),
+        say("You decide to leave the crate", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr DialogueNode ed_obj_5_nodes[] = {
+        say("A crackling campfire warming the shaded grotto beneath the bridge. Careful not to step in it!", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr Choice ed_obj_6_s0_choices[] = { { "Open it", 1 }, { "Leave it", 2 } };
+    constexpr DialogueNode ed_obj_6_nodes[] = {
+        ask("An old treasure chest resting on the Lv.1 cliff overlook! Open it?", ed_obj_6_s0_choices),
+        say("Creak... Inside is a single shiny pebble! Honestly, kind of a vibe.", DLG_END, ACT_NONE, 3),
+        say("Better leave it for whoever left it here.", DLG_END, ACT_NONE, DLG_KEEP),
+        say("Wait... there's a note taped inside: 'IOU 1 shiny gem - Umbreon'", DLG_END, ACT_NONE, 4),
+        say("The chest is completely empty now.", DLG_END, ACT_NONE, DLG_KEEP),
+    };
+    constexpr DialogueNode ed_obj_7_nodes[] = {
+        say("SUMMIT MONUMENT (Lv.3): Congratulations on reaching the highest peak in Fluidia!", DLG_END, ACT_NONE, DLG_KEEP),
+    };
 
-    constexpr MapObjectDef make_fence_h(int map, int wx, int wy, int level, bool short_fence = false)
-    {
-        return MapObjectDef{
-            nullptr, map, wx, wy, level, nullptr, 0,
-            &bn::sprite_items::ow_fence, short_fence ? 1 : 0, 1, 12, -12,
-            short_fence ? int16_t(8) : int16_t(16), 6, 2
-        };
-    }
-
-    constexpr MapObjectDef make_fence_v(int map, int wx, int wy, int level)
-    {
-        return MapObjectDef{
-            nullptr, map, wx, wy, level, nullptr, 0,
-            &bn::sprite_items::ow_fence, 2, 1, 12, -12,
-            5, 24, 2
-        };
-    }
-
-    constexpr MapObjectDef make_prop(const char* name, int map, int wx, int wy, int level,
-                                     const DialogueNode* nodes, int frame, int anim = 1)
-    {
-        return MapObjectDef{
-            name, map, wx, wy, level, nodes, 0,
-            &bn::sprite_items::ow_props, frame, anim, 10, -10,
-            10, 10, 2
-        };
-    }
-
-    // ---- WORLD OBJECT TABLE ----
     constexpr MapObjectDef object_defs[] =
     {
-        // Tile-baked Signs (0 sprites)
-        make_sign(MAP_WORLD, 30, 31, 0, sign_plaza_nodes),
-        make_sign(MAP_WORLD, 43, 41, 0, sign_house_nodes),
-        make_sign(MAP_WORLD, 19, 28, 0, sign_cliff_nodes),
-
-        // Big 64x64 Animated Fountain in Central Plaza
-        {
-            "FOUNTAIN:", MAP_WORLD, 35 * T + 8, 36 * T + 12, 0, fountain_nodes, 0,
-            &bn::sprite_items::ow_fountain, 0, 2, 14, -22, 24, 22, 2
-        },
-
-        // Varied Sprite Props across Levels 0..3
-        make_prop("CRATE:",    MAP_WORLD, 39 * T + 8, 43 * T,     0, crate_nodes,    0),
-        make_prop("CAMPFIRE:", MAP_WORLD, 28 * T + 8, 19 * T + 8, 0, campfire_nodes, 2, 2),
-        make_prop("CHEST:",    MAP_WORLD, 16 * T + 8, 21 * T + 8, 1, chest_nodes,    1),
-        make_prop("STATUE:",   MAP_WORLD, 29 * T + 8,  5 * T + 8, 3, monument_nodes, 4),
-
-        // House indoor interactable
-        MapObjectDef{ "BED:", MAP_HOUSE, 2 * T + 8, 5 * T + 8, 0, house_bed_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8 },
-
-        // Z-Layered Fences on Level 0 Plaza & Garden (walk behind AND in front!)
-        make_fence_h(MAP_WORLD, 32 * T, 39 * T - 2, 0),
-        make_fence_h(MAP_WORLD, 34 * T, 39 * T - 2, 0),
-        make_fence_h(MAP_WORLD, 37 * T, 39 * T - 2, 0),
-        make_fence_h(MAP_WORLD, 39 * T, 39 * T - 2, 0),
-        make_fence_h(MAP_WORLD, 39 * T + 8, 44 * T + 8, 0, true),
-        make_fence_h(MAP_WORLD, 43 * T + 8, 44 * T + 8, 0, true),
-
-        // Z-Layered Fences on Level 1 Cliffs (overlooking Level 0, leaving stairs open!)
-        make_fence_h(MAP_WORLD, 14 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 16 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 20 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 22 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 34 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 36 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 42 * T, 27 * T - 2, 1),
-        make_fence_h(MAP_WORLD, 44 * T, 27 * T - 2, 1),
-        // Mid-plateau corral fence on Level 1 East Plateau (test walking front & behind on a cliff!)
-        make_fence_h(MAP_WORLD, 37 * T, 21 * T, 1),
-        make_fence_v(MAP_WORLD, 36 * T, 22 * T, 1),
-
-        // Z-Layered Fences on Level 2 & Level 3 Cliffs
-        make_fence_h(MAP_WORLD, 24 * T, 16 * T - 2, 2),
-        make_fence_h(MAP_WORLD, 26 * T, 16 * T - 2, 2),
-        make_fence_h(MAP_WORLD, 31 * T, 16 * T - 2, 2),
-        make_fence_h(MAP_WORLD, 33 * T, 16 * T - 2, 2),
-        make_fence_h(MAP_WORLD, 26 * T,  9 * T - 2, 3),
-        make_fence_h(MAP_WORLD, 32 * T,  9 * T - 2, 3),
+        { "BED:", MAP_HOUSE, 2 * T + 8, 5 * T + 8, 0, house_bed_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8 },
+        { "SIGN:", MAP_WORLD, 488, 504, 0, ed_obj_0_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
+        { "SIGN:", MAP_WORLD, 696, 664, 0, ed_obj_1_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
+        { "SIGN:", MAP_WORLD, 312, 456, 0, ed_obj_2_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
+        { "FOUNTAIN:", MAP_WORLD, 568, 544, 0, ed_obj_3_nodes, 0, &bn::sprite_items::ow_fountain, 0, 2, 14, -22, 24, 22, 2, true },
+        { "CRATE:", MAP_WORLD, 632, 688, 0, ed_obj_4_nodes, 0, &bn::sprite_items::ow_props, 0, 1, 10, -10, 10, 10, 2, true },
+        { "CAMPFIRE:", MAP_WORLD, 456, 312, 0, ed_obj_5_nodes, 0, &bn::sprite_items::ow_props, 2, 2, 10, -10, 10, 10, 2, false },
+        { "CHEST:", MAP_WORLD, 264, 344, 1, ed_obj_6_nodes, 0, &bn::sprite_items::ow_props, 1, 1, 10, -10, 10, 10, 2, true },
+        { "STATUE:", MAP_WORLD, 472, 88, 3, ed_obj_7_nodes, 0, &bn::sprite_items::ow_props, 4, 1, 10, -10, 10, 10, 2, false },
+        { nullptr, MAP_WORLD, 512, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 544, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 592, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 624, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 632, 712, 0, nullptr, 0, &bn::sprite_items::ow_fence, 1, 1, 12, -12, 8, 6, 2, true },
+        { nullptr, MAP_WORLD, 696, 712, 0, nullptr, 0, &bn::sprite_items::ow_fence, 1, 1, 12, -12, 8, 6, 2, true },
+        { nullptr, MAP_WORLD, 224, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 256, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 320, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 352, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 544, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 576, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 672, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 704, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 592, 336, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 384, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 416, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 496, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 528, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 416, 142, 3, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 512, 142, 3, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
+        { nullptr, MAP_WORLD, 576, 352, 1, nullptr, 0, &bn::sprite_items::ow_fence, 2, 1, 12, -12, 5, 24, 2, true },
     };
     constexpr int object_count = sizeof(object_defs) / sizeof(object_defs[0]);
+    uint8_t obj_start_node[object_count > 0 ? object_count : 1] = {};
 
-    // Distance from player feet to the closest point on the object's footprint box
+    inline void init_object_saves()
+    {
+        for(int i = 0; i < object_count; ++i)
+        {
+            obj_start_node[i] = uint8_t(object_defs[i].start_node);
+        }
+    }
+
     inline int object_box_dist(const MapObjectDef& o, int px, int py_feet)
     {
         const int cx = (px < o.x - o.col_hw) ? (o.x - o.col_hw) : ((px > o.x + o.col_hw) ? (o.x + o.col_hw) : px);
@@ -208,14 +154,61 @@ namespace
         return false;
     }
 
-    // Offscreen-culled sprite pool for big objects, props, and Z-layered fences
     constexpr int MAX_VISIBLE_OBJECTS = 24;
 
     class ObjectPool
     {
     public:
+        void set_tint(bn::color col, bn::fixed intensity)
+        {
+            if(intensity <= 0)
+            {
+                for(bn::optional<bn::sprite_palette_ptr>& p : _pals) { if(p) { p->set_fade(col, 0); } }
+                return;
+            }
+            static const bn::sprite_item* items[3] = {
+                &bn::sprite_items::ow_fountain, &bn::sprite_items::ow_props, &bn::sprite_items::ow_fence
+            };
+            for(int k = 0; k < 3; ++k)
+            {
+                if(!_pals[k])
+                {
+                    if(k == 1)
+                    {
+                        if(bn::sprite_palettes::available_colors_count() >= 16)
+                        {
+                            _pals[1] = bn::sprite_palette_ptr::create_new(items[1]->palette_item());
+                            for(Slot& s : _slots)
+                            {
+                                if(s.sprite && s.obj_idx >= 0 && object_defs[s.obj_idx].night_affected && object_defs[s.obj_idx].sprite_item == items[1])
+                                {
+                                    s.sprite->set_palette(*_pals[1]);
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        for(Slot& s : _slots)
+                        {
+                            if(s.sprite && s.obj_idx >= 0 && object_defs[s.obj_idx].night_affected && object_defs[s.obj_idx].sprite_item == items[k])
+                            {
+                                _pals[k] = s.sprite->palette();
+                                break;
+                            }
+                        }
+                    }
+                }
+                if(_pals[k]) { _pals[k]->set_fade(col, intensity); }
+            }
+        }
+
         void clear()
         {
+            for(bn::optional<bn::sprite_palette_ptr>& p : _pals)
+            {
+                if(p) { p->set_fade(bn::color(0, 0, 0), 0); p.reset(); }
+            }
             for(Slot& s : _slots)
             {
                 s.sprite.reset();
@@ -251,6 +244,8 @@ namespace
                     s.obj_idx = i;
                     s.shown_frame = o.sprite_frame;
                     s.sprite = o.sprite_item->create_sprite(0, 0, o.sprite_frame);
+                    const int pk = pal_slot_for(o.sprite_item);
+                    if(o.night_affected && pk >= 0 && _pals[pk]) { s.sprite->set_palette(*_pals[pk]); }
                     s.sprite->set_bg_priority(map_bg_priority(map_id, o.level));
                     s.sprite->set_z_order(-o.y);
                 }
@@ -284,6 +279,15 @@ namespace
         };
 
         Slot _slots[MAX_VISIBLE_OBJECTS];
+        bn::optional<bn::sprite_palette_ptr> _pals[3];
+
+        static int pal_slot_for(const bn::sprite_item* item)
+        {
+            if(item == &bn::sprite_items::ow_fountain) return 0;
+            if(item == &bn::sprite_items::ow_props)    return 1;
+            if(item == &bn::sprite_items::ow_fence)    return 2;
+            return -1;
+        }
 
         static bool onscreen(const MapObjectDef& o, int cam_x, int cam_y)
         {

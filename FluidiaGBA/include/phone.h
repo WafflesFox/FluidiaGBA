@@ -61,11 +61,11 @@ namespace phone
     constexpr int LOG_LINES = 5;                   // lines shown at once: each character is a SPRITE, so don't go wild
     constexpr int LOG_MAX   = 96;                  // total wrapped lines kept in memory
 
-    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS };
+    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
 
-    constexpr int APP_COUNT = 5;
-    constexpr int APP_IDS[APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS };
-    constexpr const char* APP_NAMES[APP_COUNT] = { "Calc", "Bird", "Log", "Time", "Opts" };
+    constexpr int APP_COUNT = 6;
+    constexpr int APP_IDS[APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
+    constexpr const char* APP_NAMES[APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock" };
 
     inline int home_x(int i) { return SCREEN_CX + (i % 3 - 1) * 36; }     // 3 icons per row
     inline int home_y(int i) { return -16 + (i / 3) * 44; }                // the label is 24 below the icon
@@ -76,9 +76,13 @@ namespace phone
         bool active() const { return is_open; }
         const Options& settings() const { return options; }
 
-        void open(bn::sprite_text_generator& text)
+        void open(bn::sprite_text_generator& text, bool debug_mode = false, GameClock* game_clock = nullptr)
         {
             is_open = true;
+            debug_enabled = debug_mode;
+            clock = game_clock;
+            shown_clock_min = -1;
+            if(!debug_enabled && settings_sel >= 3) { settings_sel = 0; }
             go_home(text);
         }
 
@@ -88,23 +92,25 @@ namespace phone
             ++ticks;
             switch(app)
             {
-                case APP_CALC:    update_calc(text);    break;
-                case APP_FLAPPY:  update_flappy(text);  break;
-                case APP_LOG:     update_log(text);     break;
+                case APP_CALC:      update_calc(text);      break;
+                case APP_FLAPPY:    update_flappy(text);    break;
+                case APP_LOG:       update_log(text);       break;
                 case APP_STOPWATCH: update_stopwatch(text); break;
                 case APP_SETTINGS:  update_settings(text);  break;
-                default:          update_home(text);    break;
+                case APP_CLOCK:     update_clock(text);     break;
+                default:            update_home(text);      break;
             }
         }
 
     private:
         bool is_open = false;
+        bool debug_enabled = false;
         int app = APP_HOME;
         unsigned ticks = 0;
 
         // everything on screen is kept in these, so clearing a vector removes those sprites
         bn::vector<bn::sprite_ptr, 20> body;       // the phone itself
-        bn::vector<bn::sprite_ptr, 40> ui;         // labels and icons that stay put
+        bn::vector<bn::sprite_ptr, 48> ui;         // labels and icons that stay put
         bn::vector<bn::sprite_ptr, 80> display;    // text that changes (calculator display, score, changelog lines)
         bn::optional<bn::sprite_ptr> cursor;       // the highlight rectangle
 
@@ -116,6 +122,8 @@ namespace phone
 
         Stopwatch stopwatch;
         Options options;
+        GameClock* clock = nullptr;
+        int shown_clock_min = -1;
         int settings_sel = 0;
         int shown_tenths = -1;
 
@@ -191,17 +199,29 @@ namespace phone
             clear_screen();
             make_body();
 
-            text.generate(SCREEN_CX, -52, "PHONE", ui);
+            text.generate(SCREEN_CX, -58, "PHONE", ui);
             for(int i = 0; i < APP_COUNT; ++i)
             {
                 bn::sprite_ptr icon = (APP_IDS[i] == APP_SETTINGS)
                     ? bn::sprite_items::icon_settings.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)))
-                    : bn::sprite_items::phone_icons.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)), i);
+                    : bn::sprite_items::phone_icons.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)),
+                                                                  APP_IDS[i] == APP_CLOCK ? 3 : i);
                 icon.set_bg_priority(0);
                 ui.push_back(icon);
                 text.generate(home_x(i), home_y(i) + 24, APP_NAMES[i], ui);
             }
             place_cursor(home_x(home_sel), home_y(home_sel) + 24);
+            refresh_home_clock(text);
+        }
+
+        void refresh_home_clock(bn::sprite_text_generator& text)
+        {
+            display.clear();
+            if(!clock) { return; }
+            shown_clock_min = clock->minutes;
+            char buf[12];
+            clock->format_12h(buf);
+            text.generate(SCREEN_CX, -43, buf, display);
         }
 
         void open_app(int id, bn::sprite_text_generator& text)
@@ -213,12 +233,15 @@ namespace phone
                 case APP_LOG:        open_log(text);        break;
                 case APP_STOPWATCH:  open_stopwatch(text);  break;
                 case APP_SETTINGS:   open_settings(text);   break;
+                case APP_CLOCK:      open_clock(text);      break;
                 default:                                    break;
             }
         }
 
         void update_home(bn::sprite_text_generator& text)
         {
+            if(clock && clock->minutes != shown_clock_min) { refresh_home_clock(text); }
+
             int next = home_sel;
             if(bn::keypad::left_pressed() && home_sel % 3 > 0)                                   { next = home_sel - 1; }
             else if(bn::keypad::right_pressed() && home_sel % 3 < 2 && home_sel + 1 < APP_COUNT) { next = home_sel + 1; }
@@ -317,38 +340,122 @@ namespace phone
             if(stopwatch.frames / 6 != shown_tenths) { refresh_stopwatch(text); }   // redraw only when the digit changes
         }
 
+        // ---------------------------------------------------------------- CLOCK
+
+        void open_clock(bn::sprite_text_generator& text)
+        {
+            app = APP_CLOCK;
+            clear_screen();
+            text.generate(SCREEN_CX, -56, "CLOCK", ui);
+            text.generate(SCREEN_CX,  56, debug_enabled ? "L/R:HR  B:BACK" : "B: BACK", ui);
+            shown_clock_min = -1;
+            refresh_clock(text);
+        }
+
+        void refresh_clock(bn::sprite_text_generator& text)
+        {
+            display.clear();
+            if(!clock)
+            {
+                text.generate(SCREEN_CX, 0, "--:--", display);
+                return;
+            }
+            shown_clock_min = clock->minutes;
+
+            char t12[12];
+            char t24[8];
+            clock->format_12h(t12);
+            clock->format_24h(t24);
+
+            text.generate(SCREEN_CX, -26, t12, display);
+            text.generate(SCREEN_CX, -8,  t24, display);
+            text.generate(SCREEN_CX,  14, clock->phase_name(), display);
+            text.generate(SCREEN_CX,  32, clock->next_phase_label(), display);
+        }
+
+        void update_clock(bn::sprite_text_generator& text)
+        {
+            if(bn::keypad::b_pressed()) { go_home(text); return; }
+
+            if(clock && debug_enabled)
+            {
+                if(bn::keypad::left_pressed())       { clock->add_hours(-1); }
+                else if(bn::keypad::right_pressed()) { clock->add_hours(1); }
+            }
+
+            if(clock && clock->minutes != shown_clock_min) { refresh_clock(text); }
+        }
+
         // ---------------------------------------------------------------- SETTINGS
 
         void open_settings(bn::sprite_text_generator& text)
         {
             app = APP_SETTINGS;
             clear_screen();
-            text.generate(SCREEN_CX, -56, "SETTINGS", ui);
-            text.generate(SCREEN_CX, -20, "3D BATTLE BG", ui);
-            text.generate(SCREEN_CX,  16, "P1/P2 TINT", ui);
-            text.generate(SCREEN_CX,  54, "A:FLIP B:BACK", ui);
+            if(!debug_enabled && settings_sel >= 3) { settings_sel = 0; }
+            if(debug_enabled)
+            {
+                text.generate(SCREEN_CX, -58, "DBG OPTS", ui);
+                text.generate(SCREEN_CX, -38, "3D BG", ui);
+                text.generate(SCREEN_CX, -12, "P1/P2", ui);
+                text.generate(SCREEN_CX,  14, "RIM", ui);
+                text.generate(SCREEN_CX,  40, "TIME", ui);
+                text.generate(SCREEN_CX,  62, "A:SET B:OK", ui);
+            }
+            else
+            {
+                text.generate(SCREEN_CX, -56, "SETTINGS", ui);
+                text.generate(SCREEN_CX, -34, "3D BG", ui);
+                text.generate(SCREEN_CX,  -4, "P1/P2", ui);
+                text.generate(SCREEN_CX,  26, "RIM", ui);
+                text.generate(SCREEN_CX,  58, "A:SET B:OK", ui);
+            }
             refresh_settings(text);
         }
 
         void refresh_settings(bn::sprite_text_generator& text)
         {
             display.clear();
-            text.generate(SCREEN_CX, -4, options.battle_3d   ? "ON" : "OFF", display);
-            text.generate(SCREEN_CX, 32, options.battle_tint ? "ON" : "OFF", display);
-            place_cursor(SCREEN_CX, settings_sel == 0 ? -4 : 32);
+            if(debug_enabled)
+            {
+                static constexpr const char* tod_names[4] = { "AUTO", "DAY", "DUSK", "NIGHT" };
+                static constexpr int row_y[4] = { -27, -1, 25, 51 };
+                text.generate(SCREEN_CX, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
+                text.generate(SCREEN_CX, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
+                text.generate(SCREEN_CX, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
+                text.generate(SCREEN_CX, row_y[3], tod_names[options.time_override + 1], display);
+                place_cursor(SCREEN_CX, row_y[settings_sel]);
+            }
+            else
+            {
+                static constexpr int row_y[3] = { -20, 10, 40 };
+                text.generate(SCREEN_CX, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
+                text.generate(SCREEN_CX, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
+                text.generate(SCREEN_CX, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
+                place_cursor(SCREEN_CX, row_y[settings_sel]);
+            }
         }
 
         void update_settings(bn::sprite_text_generator& text)
         {
-            if(bn::keypad::up_pressed() || bn::keypad::down_pressed())
+            const int rows = debug_enabled ? 4 : 3;
+            if(bn::keypad::up_pressed())
             {
-                settings_sel = 1 - settings_sel;
+                settings_sel = (settings_sel + rows - 1) % rows;
+                refresh_settings(text);
+            }
+            else if(bn::keypad::down_pressed())
+            {
+                settings_sel = (settings_sel + 1) % rows;
                 refresh_settings(text);
             }
             else if(bn::keypad::a_pressed() || bn::keypad::left_pressed() || bn::keypad::right_pressed())
             {
-                if(settings_sel == 0) { options.battle_3d   = !options.battle_3d;   }
-                else                  { options.battle_tint = !options.battle_tint; }
+                const int dir = bn::keypad::left_pressed() ? -1 : 1;
+                if(settings_sel == 0)      { options.battle_3d    = !options.battle_3d; }
+                else if(settings_sel == 1) { options.battle_tint  = !options.battle_tint; }
+                else if(settings_sel == 2) { options.rim_lighting = !options.rim_lighting; }
+                else                       { options.time_override = ((options.time_override + 1 + dir + 4) % 4) - 1; }
                 refresh_settings(text);
             }
             else if(bn::keypad::b_pressed())
