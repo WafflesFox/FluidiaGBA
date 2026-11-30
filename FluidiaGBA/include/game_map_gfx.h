@@ -1,17 +1,13 @@
 #ifndef GAME_MAP_GFX_H
 #define GAME_MAP_GFX_H
 
-// ================================================================================================
-// Unified MapDef table: one entry per MapId handles art, collision, warps, music, stage, & 2.5D FX
-// ================================================================================================
-
 namespace
 {
     struct MapDef
     {
         const char* name;
         const bn::regular_bg_item* ground_bg;
-        const bn::regular_bg_item* top_bg;      // nullptr = none
+        const bn::regular_bg_item* top_bg;
         const unsigned char* walkable;
         int tiles_w, tiles_h;
         const Warp* warps;
@@ -19,22 +15,25 @@ namespace
         const MusicTrack* music;
         const battle::StageDef* stage;
         const MusicTrack* btl_music;
-        int atmosphere;                         // ATM_NONE / ATM_CLOUDS / ATM_SUNBEAMS
+        int atmosphere;
+        const TileMapDef* tilemap = nullptr;
+        const TreeDef* trees = nullptr;
+        int tree_count = 0;
     };
 
     constexpr MapDef map_defs[MAP_COUNT] =
     {
-        // MAP_WORLD
         {
             "Grassy Plains",
-            &bn::regular_bg_items::world,
-            &bn::regular_bg_items::world_top,
-            world::walkable, world::tiles_w, world::tiles_h,
+            nullptr,
+            nullptr,
+            nullptr, world::tiles_w, world::tiles_h,
             world_warps, sizeof(world_warps) / sizeof(world_warps[0]),
             &game_track, &world_stage, &battle_track,
             ATM_CLOUDS,
+            &world::tilemap,
+            world::trees, world::tree_count,
         },
-        // MAP_WORLD2
         {
             "Second World",
             &bn::regular_bg_items::world2,
@@ -44,7 +43,6 @@ namespace
             &game_track, &world2_stage, &battle_track,
             ATM_CLOUDS,
         },
-        // MAP_HOUSE
         {
             "Home",
             &bn::regular_bg_items::house_interior,
@@ -54,7 +52,6 @@ namespace
             &house_track, &house_stage, &battle_track,
             ATM_SUNBEAMS,
         },
-        // MAP_WORLD3
         {
             "Terrain Test",
             &bn::regular_bg_items::demo,
@@ -77,6 +74,7 @@ namespace
     inline const MusicTrack& map_music(int id) { return *map_def(id).music; }
     inline const battle::StageDef& map_stage(int id) { return *map_def(id).stage; }
     inline const MusicTrack& battle_music(int id) { return *map_def(id).btl_music; }
+    inline bool map_is_tilemap(int id) { return map_def(id).tilemap != nullptr; }
 
     inline bool map_walkable(int id, int px, int py)
     {
@@ -84,19 +82,41 @@ namespace
         const int pw = m.tiles_w * T;
         const int ph = m.tiles_h * T;
         if(px < 0 || py < 0 || px >= pw || py >= ph) { return false; }
+        if(m.tilemap)
+        {
+            return metatile_info(m.tilemap->ground[(py / T) * m.tilemap->tiles_w + (px / T)]).kind != TK_SOLID;
+        }
         return m.walkable[(py / T) * m.tiles_w + (px / T)] != 0;
     }
 
-    inline bn::regular_bg_ptr make_ground(int id)
-    {
-        return map_def(id).ground_bg->create_bg(0, 0);
-    }
-
-    inline bn::optional<bn::regular_bg_ptr> make_top(int id)
+    inline bool map_can_step(int id, int cur_level, int cx, int cy, int nx, int ny)
     {
         const MapDef& m = map_def(id);
-        if(m.top_bg) { return m.top_bg->create_bg(0, 0); }
-        return bn::optional<bn::regular_bg_ptr>();
+        if(m.tilemap)
+        {
+            return tm_can_step(*m.tilemap, cur_level, cx, cy, nx, ny);
+        }
+        return map_walkable(id, nx, ny + FEET);
+    }
+
+    inline int map_resolve_level(int id, int cur_level, int px, int py_feet)
+    {
+        const MapDef& m = map_def(id);
+        if(m.tilemap) { return tm_resolve_level(*m.tilemap, cur_level, px, py_feet); }
+        return 0;
+    }
+
+    inline int map_default_level(int id, int px, int py_feet)
+    {
+        const MapDef& m = map_def(id);
+        if(m.tilemap) { return tm_default_level(*m.tilemap, px, py_feet); }
+        return 0;
+    }
+
+    inline int map_bg_priority(int id, int level)
+    {
+        if(!map_is_tilemap(id)) { return 1; }
+        return level >= 1 ? 1 : 2;
     }
 
     inline const Warp* map_warps(int id, int& count)

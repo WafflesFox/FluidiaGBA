@@ -1,20 +1,13 @@
 #ifndef GAME_OVERWORLD_FX_H
 #define GAME_OVERWORLD_FX_H
 
-// ================================================================================================
-// 2.5D Pokemon Black/White Overworld Visuals:
-//   - Translucent drop shadows under player, NPCs, and online peer
-//   - Drifting cloud shadows outdoors / angled window sunbeams indoors (via bn::blending)
-//   - Sprinting footstep dust puffs
-//   - Smooth damped camera with subtle directional look-ahead
-// ================================================================================================
-
 namespace
 {
     struct DustPuff
     {
         bn::optional<bn::sprite_ptr> sprite;
         bn::fixed wx = 0, wy = 0;
+        int prio = 1;
         int age = 0;
         static constexpr int LIFE = 16;
     };
@@ -36,7 +29,7 @@ namespace
             if(_atm_kind == ATM_CLOUDS)
             {
                 _atm_bg = bn::regular_bg_items::ow_clouds.create_bg(0, 0);
-                _atm_bg->set_priority(1);
+                _atm_bg->set_priority(0);
                 _atm_bg->set_blending_enabled(true);
             }
             else if(_atm_kind == ATM_SUNBEAMS)
@@ -53,16 +46,17 @@ namespace
             cam_y = clamp_fixed(py, 80, map_h - 80);
         }
 
-        void spawn_dust(bn::fixed wx, bn::fixed wy)
+        void spawn_dust(bn::fixed wx, bn::fixed wy, int prio = 1)
         {
             for(DustPuff& d : _dust)
             {
                 if(d.sprite) { continue; }
                 d.sprite = bn::sprite_items::mc_props.create_sprite(0, 0, 12);
-                d.sprite->set_bg_priority(1);
+                d.sprite->set_bg_priority(prio);
                 d.sprite->set_z_order(1500);
                 d.wx = wx;
                 d.wy = wy - 2;
+                d.prio = prio;
                 d.age = 0;
                 return;
             }
@@ -80,9 +74,9 @@ namespace
 
         void update(bn::fixed px, bn::fixed py, int dir, bool moving, bool running,
                     int map_w, int map_h, const bn::ivector<Npc>& npcs,
-                    bool has_remote, bn::fixed rx, bn::fixed ry, bool frozen)
+                    int player_prio, int map_id,
+                    bool has_remote, bn::fixed rx, bn::fixed ry, int remote_prio, bool frozen)
         {
-            // 1. Smooth Pokemon B&W-style damped camera with subtle directional look-ahead
             bn::fixed lead_x = 0, lead_y = 0;
             if(moving)
             {
@@ -96,29 +90,30 @@ namespace
             cam_x += (tx - cam_x) / 5;
             cam_y += (ty - cam_y) / 5;
 
-            // 2. Atmosphere BG drift & parallax
+            const int icx = cam_x.integer();
+            const int icy = cam_y.integer();
+
             if(_atm_bg)
             {
                 if(_atm_kind == ATM_CLOUDS)
                 {
                     if(!frozen) { _drift_x += bn::fixed(0.22); _drift_y += bn::fixed(0.08); }
-                    _atm_bg->set_position(-cam_x * bn::fixed(0.85) - _drift_x,
-                                          -cam_y * bn::fixed(0.85) - _drift_y);
+                    _atm_bg->set_position(-icx * bn::fixed(0.85) - _drift_x,
+                                          -icy * bn::fixed(0.85) - _drift_y);
                 }
                 else if(_atm_kind == ATM_SUNBEAMS)
                 {
-                    _atm_bg->set_position(bn::fixed(map_w / 2) - cam_x,
-                                          bn::fixed(map_h / 2) - cam_y);
+                    _atm_bg->set_position(bn::fixed(map_w / 2) - icx,
+                                          bn::fixed(map_h / 2) - icy);
                 }
             }
 
-            // 3. Running dust puffs
             if(!frozen && moving && running)
             {
                 if(++_dust_cd >= 9)
                 {
                     _dust_cd = 0;
-                    spawn_dust(px, py + 12);
+                    spawn_dust(px, py + 12, player_prio);
                 }
             }
             else { _dust_cd = 6; }
@@ -133,12 +128,12 @@ namespace
                 }
                 const int frame = 12 + (d.age * 4 / DustPuff::LIFE);
                 d.sprite->set_tiles(bn::sprite_items::mc_props.tiles_item(), frame < 16 ? frame : 15);
-                d.sprite->set_position(d.wx - cam_x, d.wy - cam_y);
+                d.sprite->set_position(d.wx - icx, d.wy - icy);
             }
 
-            // 4. Translucent drop shadows under player, NPCs, and peer
             ensure_shadow(_p_shadow);
-            _p_shadow->set_position(px - cam_x, py - cam_y + 3);
+            _p_shadow->set_bg_priority(player_prio);
+            _p_shadow->set_position(px - icx, py - icy + 3);
 
             while(_npc_shadows.size() < npcs.size())
             {
@@ -152,17 +147,20 @@ namespace
 
             for(int i = 0; i < npcs.size(); ++i)
             {
-                _npc_shadows[i].set_position(npcs[i].x - cam_x, npcs[i].y - cam_y + 3);
+                const int nprio = map_bg_priority(map_id, npcs[i].level);
+                _npc_shadows[i].set_bg_priority(nprio);
+                _npc_shadows[i].set_position(npcs[i].x - icx, npcs[i].y - icy + 3);
                 if(!frozen && npcs[i].running && ((_tick + i * 5) % 14 == 0))
                 {
-                    spawn_dust(npcs[i].x, npcs[i].y + 12);
+                    spawn_dust(npcs[i].x, npcs[i].y + 12, nprio);
                 }
             }
 
             if(has_remote)
             {
                 ensure_shadow(_r_shadow);
-                _r_shadow->set_position(rx - cam_x, ry - cam_y + 3);
+                _r_shadow->set_bg_priority(remote_prio);
+                _r_shadow->set_position(rx - icx, ry - icy + 3);
             }
             else { _r_shadow.reset(); }
 

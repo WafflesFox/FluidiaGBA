@@ -5,6 +5,7 @@ namespace phone
 {
     constexpr const char* changelog_entries[] =
     {
+        "0.6.0a: Huge MAP system and chat system overhaul",
         "0.5.5a: Added Dain as a fighter! with all new mechanics",
         "0.5.3a: Balance Changes: Harue now has more end lag and startup lag. Umbreon has more defense and TNT damage, aswell as DIAMOND buff",
         "0.5.2a: Massive AI update, the AI will now adapt to the moves they have.",

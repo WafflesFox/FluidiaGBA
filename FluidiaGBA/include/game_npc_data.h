@@ -10,9 +10,6 @@
 
 namespace
 {
-    constexpr int FEET = 12;           // same "feet" offset the player uses for collision
-
-    int abs_int(int v) { return v < 0 ? -v : v; }
 
     // A tiny random number generator (xorshift). Wandering only needs "random enough".
     unsigned rng_state = 2463534242u;
@@ -79,42 +76,54 @@ namespace
         int next;                    // node to jump to when picked (DLG_END closes the box)
     };
 
-    // one box of dialogue. A conversation is a set of these that point at each other by index.
-    struct DialogueNode
+    enum Emotion : uint8_t
     {
-        const char* text;            // what the NPC says (about 28 characters max)
-        int next;                    // node after this one when A is pressed (DLG_END closes the box)
-        const Choice* choices;       // nullptr = plain line; otherwise the player picks (LEFT/RIGHT, then A)
-        int choice_count;
-        int action;                  // ACT_... happens the moment this node appears
-        int set_start;               // >= 0: the next time you talk to this NPC, begin at this node instead
+        EMO_NEUTRAL = 0,
+        EMO_HAPPY,
+        EMO_SAD,
+        EMO_ANGRY,
+        EMO_SHOCK,
+        EMO_SMUG,
     };
 
-    // a plain line:  say("text", next_node, action, new_start_node)   (everything after the text is optional)
-    constexpr DialogueNode say(const char* text, int next = DLG_END, int action = ACT_NONE, int set_start = DLG_KEEP)
+    // one box of dialogue. Supports multi-line wrapping & automatic pagination!
+    struct DialogueNode
     {
-        return DialogueNode{ text, next, nullptr, 0, action, set_start };
+        const char* text;
+        int next;
+        const Choice* choices;
+        int choice_count;
+        int action;
+        int set_start;
+        int emotion;
+    };
+
+    // a plain line:  say("text", next_node, action, new_start_node, emotion)
+    constexpr DialogueNode say(const char* text, int next = DLG_END, int action = ACT_NONE,
+                               int set_start = DLG_KEEP, int emotion = EMO_NEUTRAL)
+    {
+        return DialogueNode{ text, next, nullptr, 0, action, set_start, emotion };
     }
 
-    // a question:  ask("text", the_choices_array)
+    // a question:  ask("text", the_choices_array, emotion)
     template<int N>
-    constexpr DialogueNode ask(const char* text, const Choice (&choices)[N])
+    constexpr DialogueNode ask(const char* text, const Choice (&choices)[N], int emotion = EMO_NEUTRAL)
     {
-        return DialogueNode{ text, DLG_END, choices, N, ACT_NONE, DLG_KEEP };
+        return DialogueNode{ text, DLG_END, choices, N, ACT_NONE, DLG_KEEP, emotion };
     }
 
-    // The fixed facts about an NPC. These live in a constexpr table, so they cost no RAM.
     struct NpcDef
     {
-        const char* name;                    // shown above the dialogue (include the ":" yourself)
-        const bn::sprite_item* sprite_item;  // every NPC can use its own sprite sheet
-        int map;                             // which map they start on (MAP_WORLD, MAP_HOUSE, ...)
-        int x, y;                            // where they start, in world pixels
-        int wander_radius;                   // how far from home they wander; 0 = stands still
+        const char* name;
+        const bn::sprite_item* sprite_item;
+        int map;
+        int x, y;
+        int wander_radius;
         int traits;
-        const DialogueNode* nodes;           // their dialogue
-        int start_node;                      // the node a conversation begins with (nodes can change it later)
-        const battle::FighterDef* fight = nullptr;   // fighting data. nullptr = this NPC can not fight (never give one a battle dialogue)
+        const DialogueNode* nodes;
+        int start_node;
+        const battle::FighterDef* fight = nullptr;
+        const bn::sprite_item* portrait = &bn::sprite_items::ow_portraits;
     };
 
     // ---- DIALOGUES ----
@@ -182,17 +191,17 @@ namespace
 
     constexpr DialogueNode snep_nodes[] =
     {
-        /* SNEP_BABE       */ say("Babe.", SNEP_TRAPPED),
-        /* SNEP_TRAPPED    */ say("Why did you trap me in a game?", SNEP_LATER),
-        /* SNEP_LATER      */ say("Im so gonna date you later.", SNEP_ALONE),
+        /* SNEP_BABE       */ say("Babe.", SNEP_TRAPPED, ACT_NONE, DLG_KEEP, EMO_NEUTRAL),
+        /* SNEP_TRAPPED    */ say("Why did you trap me in a GBA game?! Look how cozy this new plaza is though...", SNEP_LATER, ACT_NONE, DLG_KEEP, EMO_SHOCK),
+        /* SNEP_LATER      */ say("Im so gonna date you later.", SNEP_ALONE, ACT_NONE, DLG_KEEP, EMO_SMUG),
         /* SNEP_ALONE      */ say("No one can see us here right?", SNEP_DOTS),
         /* SNEP_DOTS       */ say("...", SNEP_UPLOAD),
         /* SNEP_UPLOAD     */ say("Unless you upload the...", SNEP_FOOTAGE),
         /* SNEP_FOOTAGE    */ say("footage of this game.", SNEP_OKAY),
         /* SNEP_OKAY       */ ask("Are you okay?", snep_okay_choices),
         // after either answer, next time you talk to him he starts at SNEP_MENU instead of the intro
-        /* SNEP_OKAY_YES   */ say("Good. I was worried.", DLG_END, ACT_NONE, SNEP_MENU),
-        /* SNEP_OKAY_NO    */ say("Aw... I'm here for you.", DLG_END, ACT_NONE, SNEP_MENU),
+        /* SNEP_OKAY_YES   */ say("Good. I was worried.", DLG_END, ACT_NONE, SNEP_MENU, EMO_HAPPY),
+        /* SNEP_OKAY_NO    */ say("Aw... I'm here for you.", DLG_END, ACT_NONE, SNEP_MENU, EMO_SAD),
         /* SNEP_MENU       */ ask("Need anything?", snep_menu_choices),
         /* SNEP_FOLLOW_Q   */ ask("Huh, want me to follow you?", snep_follow_choices),
         // ACT_FOLLOW turns following on; set_start makes the NEXT talk begin with "want me to wait here?"
@@ -207,9 +216,9 @@ namespace
 
     constexpr DialogueNode fox_nodes[]=
     {
-        say("Woah", FOX_WOAH),
-        say("You're Me! I'm You!", FOX_CONFUSE),
-        say("Well Hi there cutie!", DLG_END, ACT_NONE, FOX_HUB),
+        say("Woah!", FOX_WOAH, ACT_NONE, DLG_KEEP, EMO_SHOCK),
+        say("You're Me! I'm You! How did two Waffles end up in the same plaza?", FOX_CONFUSE, ACT_NONE, DLG_KEEP, EMO_SHOCK),
+        say("Well hi there cutie!", DLG_END, ACT_NONE, FOX_HUB, EMO_HAPPY),
         ask("Huh, want me to follow you?", fox_follow_choices),
         say("Oh, Okay. Lets go :3", DLG_END, ACT_FOLLOW, FOX_STOP ),
         say("Oh, uhm okay then,"),

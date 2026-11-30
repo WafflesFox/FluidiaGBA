@@ -15,17 +15,19 @@ namespace
         bn::fixed x = 7 * T;
         bn::fixed y = 11 * T;
         int current_map = MAP_HOUSE;
-        int saved_map, saved_x, saved_y;
-        if(load_game(saved_map, saved_x, saved_y))
+        int player_level = 0;
+        int saved_map, saved_x, saved_y, saved_level;
+        if(load_game(saved_map, saved_x, saved_y, saved_level))
         {
             current_map = saved_map;
             x = saved_x;
             y = saved_y;
+            player_level = saved_level;
         }
-        bn::optional<bn::regular_bg_ptr> ground_bg = make_ground(current_map);
-        bn::optional<bn::regular_bg_ptr> top_bg = make_top(current_map);
-        ground_bg->set_priority(2);                       // ground: behind the player (backshot the tree)
-        if(top_bg) { top_bg->set_priority(0); }           // roofs and canopies: in front of the player
+        else
+        {
+            player_level = map_default_level(current_map, x.integer(), y.integer() + FEET);
+        }
 
 
         bn::vector<bn::sprite_ptr, 32> text_sprites;
@@ -43,6 +45,7 @@ namespace
         // const bn::fixed floor_y = 64;
         int dir = DOWN;
         int step = 0;
+        int ow_anim_tick = 0;
         int timer = 0;
         int shown = first_frame(dir, false);
         bn::sprite_ptr waffle = bn::sprite_items::waffle.create_sprite(0, 0, shown);
@@ -52,12 +55,18 @@ namespace
         const int feet = 12;   // check the ground at the players feet, not the middle of the sprite
         
         init_npc_saves();
-        bn::vector<Npc, 8> npcs;              // the NPCs of the CURRENT map only (rebuilt on every map change)
-        spawn_npcs(npcs, current_map, x.integer(), y.integer());
+        bn::vector<Npc, 8> npcs;
+        spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
 
+        BN_DATA_EWRAM static OverworldMap ow_map;
+        BN_DATA_EWRAM static TreePool ow_trees;
+        BN_DATA_EWRAM static ObjectPool ow_objects;
         BN_DATA_EWRAM static OverworldFx ow_fx;
         ow_fx.setup(current_map);
         ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
+        ow_map.load(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+        ow_trees.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+        ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
         bool wait_warp_exit = false;
 
         Conversation talk;                    // the dialogue box: who we talk to, which node, which answer is picked
@@ -174,16 +183,15 @@ namespace
                 if(!battle_ui.active())                                 // it just ended: the black blocks cover the screen again
                 {
                     music.update();
-                    bn::core::update();                                 // flush battle BGs from VRAM
-                    ground_bg = make_ground(current_map);               // bring the overworld back
-                    top_bg = make_top(current_map);
-                    ground_bg->set_priority(2);
-                    if(top_bg) { top_bg->set_priority(0); }
-                    waffle.set_visible(true);
-                    net_session.local_invite = net::INV_NONE;
+                    bn::core::update();
                     ow_fx.setup(current_map);
                     ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
-                    spawn_npcs(npcs, current_map, x.integer(), y.integer());   // the NPCs come back (followers next to you)
+                    ow_map.load(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                    ow_trees.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                    ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                    waffle.set_visible(true);
+                    net_session.local_invite = net::INV_NONE;
+                    spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
                     text.set_center_alignment();
                     text.generate(-65,70, map_name(current_map), text_sprites);
                     if(debug_mode) { text.set_right_alignment(); text.generate(112, -70, "DEBUG", debug_text_sprites); text.set_center_alignment(); }
@@ -255,13 +263,24 @@ namespace
                     else if(dy < 0) { dir = UP;    }
                     else            { dir = DOWN;  }
                     
-                    // NPC collissions
                     bn::fixed next_x = x + dx * speed;
-                    if(map_walkable(current_map, next_x.integer(), (y + feet).integer()) &&
-                       !blocked_by_npc(npcs, x.integer(), y.integer(), next_x.integer(), y.integer())) { x = next_x; }
+                    if(map_can_step(current_map, player_level, x.integer(), y.integer(), next_x.integer(), y.integer()) &&
+                       !trees_block(current_map, player_level, x.integer(), y.integer(), next_x.integer(), y.integer()) &&
+                       !objects_block(current_map, player_level, x.integer(), y.integer(), next_x.integer(), y.integer()) &&
+                       !blocked_by_npc(npcs, x.integer(), y.integer(), next_x.integer(), y.integer(), player_level))
+                    {
+                        x = next_x;
+                        player_level = map_resolve_level(current_map, player_level, x.integer(), y.integer() + feet);
+                    }
                     bn::fixed next_y = y + dy * speed;
-                    if(map_walkable(current_map, x.integer(), (next_y + feet).integer()) &&
-                       !blocked_by_npc(npcs, x.integer(), y.integer(), x.integer(), next_y.integer())) { y = next_y; }
+                    if(map_can_step(current_map, player_level, x.integer(), y.integer(), x.integer(), next_y.integer()) &&
+                       !trees_block(current_map, player_level, x.integer(), y.integer(), x.integer(), next_y.integer()) &&
+                       !objects_block(current_map, player_level, x.integer(), y.integer(), x.integer(), next_y.integer()) &&
+                       !blocked_by_npc(npcs, x.integer(), y.integer(), x.integer(), next_y.integer(), player_level))
+                    {
+                        y = next_y;
+                        player_level = map_resolve_level(current_map, player_level, x.integer(), y.integer() + feet);
+                    }
 
                     if(++timer >= (running ? 5 : 8))   // lower number = faster animation
                     {
@@ -287,7 +306,7 @@ namespace
                 {
                     for(Npc& n : npcs)
                     {
-                        update_npc(n, npcs, x.integer(), y.integer());
+                        update_npc(n, npcs, x.integer(), y.integer(), player_level);
                     }
                 }
 
@@ -419,16 +438,24 @@ namespace
                                              net_session.remote_map == current_map &&
                                              abs_int(x.integer() - net_session.remote_x) < 28 &&
                                              abs_int(y.integer() - net_session.remote_y) < 28;
-                    Npc* target = npc_in_reach(npcs, x.integer(), y.integer());
-                    if(near_remote && (!target || (abs_int(x.integer() - net_session.remote_x) + abs_int(y.integer() - net_session.remote_y)) <=
-                                                  (abs_int(x.integer() - target->x.integer()) + abs_int(y.integer() - target->y.integer()))))
+                    Npc* target = npc_in_reach(npcs, x.integer(), y.integer(), player_level);
+                    const MapObjectDef* obj_target = object_in_reach(current_map, x.integer(), y.integer(), player_level);
+                    const int remote_dist = near_remote ? (abs_int(x.integer() - net_session.remote_x) + abs_int(y.integer() - net_session.remote_y)) : 9999;
+                    const int npc_dist    = target ? (abs_int(x.integer() - target->x.integer()) + abs_int(y.integer() - target->y.integer())) : 9999;
+                    const int obj_dist    = obj_target ? (abs_int(x.integer() - obj_target->x) + abs_int((y.integer() + feet) - obj_target->y)) : 9999;
+
+                    if(near_remote && remote_dist <= npc_dist && remote_dist <= obj_dist)
                     {
                         net_prompt = NP_CONFIRM_REQ;
                         open_net_box("LINK BATTLE", "Request a battle?", "Yes", "No");
                     }
-                    else if(target)
+                    else if(target && npc_dist <= obj_dist)
                     {
                         start_conversation(talk, *target, x.integer(), y.integer(), text);
+                    }
+                    else if(obj_target)
+                    {
+                        start_object_conversation(talk, *obj_target, text);
                     }
                 }
 
@@ -471,8 +498,9 @@ namespace
                         trans_pos = 0;
                         net_battle_pending = false;
 
-                        ground_bg.reset();
-                        top_bg.reset();
+                        ow_map.unload();
+                        ow_trees.clear();
+                        ow_objects.clear();
                         waffle.set_visible(false);
                         remote_waffle.set_visible(false);
                         ow_fx.clear();
@@ -542,12 +570,13 @@ namespace
                         }
                         else
                         {
-                            ground_bg = make_ground(current_map);
-                            top_bg = make_top(current_map);
-                            ground_bg->set_priority(2);
-                            if(top_bg) { top_bg->set_priority(0); }
+                            ow_fx.setup(current_map);
+                            ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
+                            ow_map.load(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                            ow_trees.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                            ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
                             waffle.set_visible(true);
-                            spawn_npcs(npcs, current_map, x.integer(), y.integer());
+                            spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
                             text.set_center_alignment();
                             text.generate(-65, 70, map_name(current_map), text_sprites);
                             if(debug_mode)
@@ -576,9 +605,10 @@ namespace
                             else                 { buff = buff_from_traits(friend_def.traits); bystander = friend_def.sprite_item; }
                         }
 
-                        ground_bg.reset();                            // the battle needs those background slots
-                        top_bg.reset();
-                        waffle.set_visible(false);                    // hide the overworld
+                        ow_map.unload();
+                        ow_trees.clear();
+                        ow_objects.clear();
+                        waffle.set_visible(false);
                         ow_fx.clear();
                         park_npcs(npcs);                              // free the NPC sprites too: the battle needs their video memory
                         text_sprites.clear();
@@ -649,22 +679,23 @@ namespace
                         current_map = w.dest_map;
                         x = w.dest_x;
                         y = w.dest_y;
-                        save_game(current_map, x.integer(), y.integer());
+                        player_level = map_default_level(current_map, x.integer(), y.integer() + feet);
+                        save_game(current_map, x.integer(), y.integer(), player_level);
 
-                        ground_bg.reset();                            // free the old map first
-                        top_bg.reset();
+                        ow_map.unload();
+                        ow_trees.clear();
+                        ow_objects.clear();
                         music.update();
                         bn::core::update();
-                        ground_bg = make_ground(current_map);
-                        top_bg = make_top(current_map);
-                        ground_bg->set_priority(2);
-                        if(top_bg) { top_bg->set_priority(0); }
 
                         wait_warp_exit = true;
                         ow_fx.setup(current_map);
                         ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
-                        end_conversation(talk);                       // (safety) never keep pointing at an NPC that is about to vanish
-                        spawn_npcs(npcs, current_map, x.integer(), y.integer());   // old NPCs are stored + freed, new ones created, followers tag along
+                        ow_map.load(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                        ow_trees.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                        ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                        end_conversation(talk);
+                        spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
                         music.play(map_music(current_map));
 
                         text_sprites.clear();                         // update the name in the corner
@@ -690,28 +721,33 @@ namespace
                 const int map_w = map_width(current_map);
                 const int map_h = map_height(current_map);
                 const bool ow_frozen = paused || phone_ui.active() || talk.active() || trans_phase != 0;
+                const int player_prio = map_bg_priority(current_map, player_level);
+                const int remote_lvl = map_default_level(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet);
+                const int remote_prio = map_bg_priority(current_map, remote_lvl);
+
                 ow_fx.update(x, y, dir, moving, running, map_w, map_h, npcs,
+                             player_prio, current_map,
                              net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map,
-                             remote_draw_x, remote_draw_y, ow_frozen);
-                const bn::fixed cam_x = ow_fx.cam_x;
-                const bn::fixed cam_y = ow_fx.cam_y;
+                             remote_draw_x, remote_draw_y, remote_prio, ow_frozen);
 
-                const bn::fixed bg_x = bn::fixed(map_w / 2) - cam_x;
-                const bn::fixed bg_y = bn::fixed(map_h / 2) - cam_y;
-                ground_bg->set_position(bg_x, bg_y);
-                if(top_bg) { top_bg->set_position(bg_x, bg_y); }
+                const int icx = ow_fx.cam_x.integer();
+                const int icy = ow_fx.cam_y.integer();
+                ow_map.update(icx, icy);
+                ow_trees.update(current_map, icx, icy);
+                if(!ow_frozen) { ++ow_anim_tick; }
+                ow_objects.update(current_map, icx, icy, ow_anim_tick);
 
-                // Draw CHaracters
-                waffle.set_position(x - cam_x, y - cam_y);
+                waffle.set_position(x - icx, y - icy);
+                waffle.set_bg_priority(player_prio);
+                waffle.set_z_order(-(y.integer() + feet));
+
                 for(Npc& n : npcs)
                 {
                     n.sprite.set_visible(true);
-                    n.sprite.set_position(n.x - cam_x, n.y - cam_y);
-                    n.sprite.set_z_order(-n.y.integer());         // lower on the map = drawn in front
+                    n.sprite.set_position(n.x - icx, n.y - icy);
+                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.level));
+                    n.sprite.set_z_order(-(n.y.integer() + feet));
                 }
-
-                // depth sorting: whoever is lower on the map is drawn in front
-                waffle.set_z_order(-y.integer());
 
                 if(net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map)
                 {
@@ -742,8 +778,9 @@ namespace
                         remote_waffle.set_tiles(bn::sprite_items::waffle.tiles_item(), rwanted);
                     }
                     remote_waffle.set_visible(true);
-                    remote_waffle.set_position(remote_draw_x - cam_x, remote_draw_y - cam_y);
-                    remote_waffle.set_z_order(-remote_draw_y.integer());
+                    remote_waffle.set_position(remote_draw_x - icx, remote_draw_y - icy);
+                    remote_waffle.set_bg_priority(remote_prio);
+                    remote_waffle.set_z_order(-(remote_draw_y.integer() + feet));
                 }
                 else { remote_waffle.set_visible(false); }
                 }

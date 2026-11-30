@@ -1,17 +1,15 @@
 #ifndef GAME_COMMON_H
 #define GAME_COMMON_H
 
-// ================================================================================================
-// Shared basics: the walk cycle, directions, first_frame(), clamp_fixed()
-//
-// Part of main.cpp. Include it ONLY from main.cpp, after main.cpp's own #includes and in the order
-// listed there: it uses everything main.cpp has declared before it.
-// ================================================================================================
-
 namespace
 {
-    // constexpr int music_chunks = 5;   // how many chunks
-    constexpr int walk_cycle[4] = {0,1,0,2}; // the animation >w<
+    constexpr int T = 16;          // one map tile, in pixels
+    constexpr int FEET = 12;       // offset from sprite center to feet
+    constexpr int FOOT_HW = 4;     // half-width of foot collision box (9px wide)
+
+    inline int abs_int(int v) { return v < 0 ? -v : v; }
+
+    constexpr int walk_cycle[4] = {0,1,0,2};
     enum Dir {UP = 0, DOWN = 1, LEFT = 2, RIGHT = 3};
 
     int first_frame(int dir, bool running)

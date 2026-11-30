@@ -1,137 +1,215 @@
 #ifndef GAME_TERRAIN_H
 #define GAME_TERRAIN_H
 
-// Heights, ramps and bridges for the 3D overworld. Tile rects are [tx0,tx1) x [ty0,ty1).
-// Bridges run west-east. A ramp's `up` is the Dir (UP/DOWN/LEFT/RIGHT) of its HIGH side.
+#include "bn_regular_bg_item.h"
 
 namespace
 {
-    constexpr int LEVEL_H  = 24;    // height of a plateau / bridge deck, in pixels
-    constexpr int STEP_TOL = 6;     // biggest height change allowed in one step
-
-    struct TPlateau { int tx0, ty0, tx1, ty1; };
-    struct TRamp    { int tx0, ty0, tx1, ty1; int up; };
-    struct TBridge  { int tx0, ty0, tx1, ty1; };
-
-    struct TerrainDef
+    enum MetatileId : uint8_t
     {
-        const TPlateau* plateaus; int plateau_count;
-        const TRamp*    ramps;    int ramp_count;
-        const TBridge*  bridges;  int bridge_count;
+        MT_EMPTY = 0,
+        MT_GRASS,
+        MT_GRASS_FLOWER,
+        MT_PATH,
+        MT_PATH_STONE,
+        MT_WATER,
+        MT_FENCE_H,
+        MT_SIGN,
+
+        MT_CLIFF_WALL_L = 8,
+        MT_CLIFF_WALL_M,
+        MT_CLIFF_WALL_R,
+        MT_CLIFF_SIDE_L,
+        MT_CLIFF_SIDE_R,
+        MT_CLIFF_TOP_N,
+        MT_CLIFF_GRASS_1,
+        MT_CLIFF_GRASS_2,
+
+        MT_CLIFF_GRASS_3 = 16,
+        MT_STAIRS_01,
+        MT_STAIRS_12,
+        MT_STAIRS_23,
+        MT_RAMP_E_01,
+        MT_RAMP_W_01,
+        MT_RAMP_E_12,
+        MT_RAMP_W_12,
+
+        MT_BRIDGE_L = 24,
+        MT_BRIDGE_M,
+        MT_BRIDGE_R,
+        MT_BRIDGE_SHADE,
+        MT_RAMP_E_23,
+        MT_RAMP_W_23,
+        MT_WARP_PAD,
+        MT_CLIFF_PATH_1,
+
+        MT_ROOF_TL = 32,
+        MT_ROOF_TM,
+        MT_ROOF_TR,
+        MT_ROOF_CHIM,
+        MT_ROOF_BL,
+        MT_ROOF_BM,
+        MT_ROOF_BR,
+        MT_ROOF_WIN,
+        MT_HOUSE_WL,
+        MT_HOUSE_DOOR,
+        MT_HOUSE_WR,
+        MT_HOUSE_TRIM,
     };
 
-    enum SurfKind { SK_GROUND, SK_PLATEAU, SK_RAMP, SK_BRIDGE };
-
-    // ---- the test scene ----
-    constexpr TPlateau world_plateaus[] = { { 24, 3, 27, 7 }, { 30, 3, 33, 7 } };
-    constexpr TRamp    world_ramps[]    = { { 22, 4, 24, 6, RIGHT }, { 33, 4, 35, 6, LEFT } };
-    constexpr TBridge  world_bridges[]  = { { 27, 4, 30, 6 } };
-
-    constexpr TerrainDef world_terrain =
+    enum TileKind : uint8_t
     {
-        world_plateaus, int(sizeof(world_plateaus) / sizeof(world_plateaus[0])),
-        world_ramps,    int(sizeof(world_ramps) / sizeof(world_ramps[0])),
-        world_bridges,  int(sizeof(world_bridges) / sizeof(world_bridges[0])),
+        TK_SOLID = 0,
+        TK_FLAT,
+        TK_STAIRS,
+        TK_BRIDGE,
+        TK_ROOF,
     };
 
-    inline const TerrainDef* map_terrain(int map_id)
+    struct MetatileInfo
     {
-        return map_id == MAP_WORLD ? &world_terrain : nullptr;
-    }
+        uint8_t kind;
+        uint8_t level;
+    };
 
-    // Height of the surface at a world pixel for someone on `layer` (0 = ground level, 1 = on top).
-    inline int terrain_height(const TerrainDef* t, int layer, int px, int py, int* kind = nullptr)
+    constexpr MetatileInfo metatile_info(uint8_t id)
     {
-        int k = SK_GROUND;
-        int h = 0;
-        if(t && px >= 0 && py >= 0)
+        switch(id)
         {
-            const int tx = px / T;
-            const int ty = py / T;
-            bool found = false;
+            case MT_EMPTY:
+                return { TK_SOLID, 0 };
 
-            for(int i = 0; i < t->ramp_count && !found; ++i)
-            {
-                const TRamp& r = t->ramps[i];
-                if(tx >= r.tx0 && tx < r.tx1 && ty >= r.ty0 && ty < r.ty1)
-                {
-                    const int x0 = r.tx0 * T, x1 = r.tx1 * T, y0 = r.ty0 * T, y1 = r.ty1 * T;
-                    int num, len;
-                    switch(r.up)
-                    {
-                        case RIGHT: num = px - x0;      len = x1 - x0; break;
-                        case LEFT:  num = x1 - 1 - px;  len = x1 - x0; break;
-                        case UP:    num = y1 - 1 - py;  len = y1 - y0; break;
-                        default:    num = py - y0;      len = y1 - y0; break;
-                    }
-                    h = LEVEL_H * num / (len - 1);
-                    if(h < 0) { h = 0; }
-                    if(h > LEVEL_H) { h = LEVEL_H; }
-                    k = SK_RAMP;
-                    found = true;
-                }
-            }
-            for(int i = 0; i < t->bridge_count && !found; ++i)
-            {
-                const TBridge& b = t->bridges[i];
-                if(tx >= b.tx0 && tx < b.tx1 && ty >= b.ty0 && ty < b.ty1)
-                {
-                    k = SK_BRIDGE;
-                    h = layer ? LEVEL_H : 0;        // on the deck, or underneath it
-                    found = true;
-                }
-            }
-            for(int i = 0; i < t->plateau_count && !found; ++i)
-            {
-                const TPlateau& p = t->plateaus[i];
-                if(tx >= p.tx0 && tx < p.tx1 && ty >= p.ty0 && ty < p.ty1)
-                {
-                    k = SK_PLATEAU;
-                    h = LEVEL_H;
-                    found = true;
-                }
-            }
+            case MT_GRASS:
+            case MT_GRASS_FLOWER:
+            case MT_PATH:
+            case MT_PATH_STONE:
+            case MT_BRIDGE_SHADE:
+            case MT_WARP_PAD:
+            case MT_HOUSE_DOOR:
+                return { TK_FLAT, 0 };
+
+            case MT_CLIFF_GRASS_1:
+            case MT_CLIFF_PATH_1:
+                return { TK_FLAT, 1 };
+
+            case MT_CLIFF_GRASS_2:
+                return { TK_FLAT, 2 };
+
+            case MT_CLIFF_GRASS_3:
+                return { TK_FLAT, 3 };
+
+            case MT_STAIRS_01:
+            case MT_RAMP_E_01:
+            case MT_RAMP_W_01:
+                return { TK_STAIRS, 0 };
+
+            case MT_STAIRS_12:
+            case MT_RAMP_E_12:
+            case MT_RAMP_W_12:
+                return { TK_STAIRS, 1 };
+
+            case MT_STAIRS_23:
+            case MT_RAMP_E_23:
+            case MT_RAMP_W_23:
+                return { TK_STAIRS, 2 };
+
+            case MT_BRIDGE_L:
+            case MT_BRIDGE_M:
+            case MT_BRIDGE_R:
+                return { TK_BRIDGE, 1 };
+
+            case MT_ROOF_TL:
+            case MT_ROOF_TM:
+            case MT_ROOF_TR:
+            case MT_ROOF_CHIM:
+                return { TK_ROOF, 0 };
+
+            default:
+                return { TK_SOLID, 0 };
         }
-        if(kind) { *kind = k; }
-        return h;
     }
 
-    // Can a walker at height z step onto this pixel?
-    inline bool terrain_step_ok(const TerrainDef* t, int layer, int z, int px, int py)
+    struct TileMapDef
     {
-        if(!t) { return true; }
-        const int h = terrain_height(t, layer, px, py);
-        return (h > z ? h - z : z - h) <= STEP_TOL;
-    }
+        const bn::regular_bg_item* tileset;
+        const uint8_t* ground;
+        const uint8_t* over;
+        int tiles_w;
+        int tiles_h;
+    };
 
-    // After a step: take the surface height and work out which layer we are on now.
-    inline void terrain_land(const TerrainDef* t, int& layer, int& z, int px, int py)
+    struct TreeDef
     {
-        int kind = SK_GROUND;
-        z = terrain_height(t, layer, px, py, &kind);
-        if(kind == SK_PLATEAU)     { layer = 1; }
-        else if(kind == SK_GROUND) { layer = 0; }
-        else if(kind == SK_RAMP)   { layer = (z * 2 >= LEVEL_H) ? 1 : 0; }
-        // SK_BRIDGE: keep the layer (deck vs underneath)
-    }
+        int16_t x;
+        int16_t y;
+        uint8_t kind;
+        uint8_t level;
+    };
 
-    // Is a ground-level walker standing under a bridge deck? (the renderer puts him behind the deck)
-    inline bool terrain_under_bridge(const TerrainDef* t, int px, int py, int z)
+    inline bool tm_point_ok(const TileMapDef& tm, int cur_level, const MetatileInfo& cur_g, int px, int py)
     {
-        if(!t || z >= LEVEL_H / 2) { return false; }
-        for(int i = 0; i < t->bridge_count; ++i)
+        if(px < 0 || py < 0 || px >= tm.tiles_w * T || py >= tm.tiles_h * T) { return false; }
+        const int idx = (py / T) * tm.tiles_w + (px / T);
+        const MetatileInfo o = metatile_info(tm.over[idx]);
+        const MetatileInfo g = metatile_info(tm.ground[idx]);
+
+        if(o.kind == TK_BRIDGE)
         {
-            const TBridge& b = t->bridges[i];
-            if(px >= b.tx0 * T && px < b.tx1 * T && py >= b.ty0 * T - 2 && py < b.ty1 * T + 6) { return true; }
+            if(cur_level == o.level) { return true; }
+            if(cur_level > o.level)  { return false; }
         }
+
+        if(g.kind == TK_SOLID) { return false; }
+
+        if(g.kind == TK_STAIRS)
+        {
+            return cur_level == g.level || cur_level == g.level + 1;
+        }
+
+        if(g.level == cur_level) { return true; }
+
+        if(cur_g.kind == TK_STAIRS && (g.level == cur_g.level || g.level == cur_g.level + 1))
+        {
+            return true;
+        }
+
         return false;
     }
 
-    // NPCs stay on the ground: no plateaus, no ramps
-    inline bool terrain_npc_ok(int map_id, int px, int py)
+    inline bool tm_can_step(const TileMapDef& tm, int cur_level, int cx, int cy, int nx, int ny)
     {
-        const TerrainDef* t = map_terrain(map_id);
-        return !t || terrain_height(t, 0, px, py) == 0;
+        const int fx = cx;
+        const int fy = cy + FEET;
+        MetatileInfo cur_g = { TK_SOLID, uint8_t(cur_level) };
+        if(fx >= 0 && fy >= 0 && fx < tm.tiles_w * T && fy < tm.tiles_h * T)
+        {
+            cur_g = metatile_info(tm.ground[(fy / T) * tm.tiles_w + (fx / T)]);
+        }
+
+        const int nfy = ny + FEET;
+        return tm_point_ok(tm, cur_level, cur_g, nx - FOOT_HW, nfy) &&
+               tm_point_ok(tm, cur_level, cur_g, nx + FOOT_HW, nfy);
+    }
+
+    inline int tm_resolve_level(const TileMapDef& tm, int cur_level, int px, int py_feet)
+    {
+        if(px < 0 || py_feet < 0 || px >= tm.tiles_w * T || py_feet >= tm.tiles_h * T) { return cur_level; }
+        const int idx = (py_feet / T) * tm.tiles_w + (px / T);
+        const MetatileInfo o = metatile_info(tm.over[idx]);
+        if(o.kind == TK_BRIDGE && cur_level == o.level) { return o.level; }
+
+        const MetatileInfo g = metatile_info(tm.ground[idx]);
+        if(g.kind == TK_FLAT) { return g.level; }
+        return cur_level;
+    }
+
+    inline int tm_default_level(const TileMapDef& tm, int px, int py_feet)
+    {
+        if(px < 0 || py_feet < 0 || px >= tm.tiles_w * T || py_feet >= tm.tiles_h * T) { return 0; }
+        const int idx = (py_feet / T) * tm.tiles_w + (px / T);
+        const MetatileInfo g = metatile_info(tm.ground[idx]);
+        if(g.kind == TK_FLAT || g.kind == TK_STAIRS) { return g.level; }
+        return 0;
     }
 }
 

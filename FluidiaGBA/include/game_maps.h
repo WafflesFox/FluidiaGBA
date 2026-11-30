@@ -7,7 +7,6 @@
 
 namespace
 {
-    constexpr int T = 16;   // one map tile, in pixels
 
     enum MapId { MAP_WORLD, MAP_WORLD2, MAP_HOUSE, MAP_WORLD3, MAP_COUNT };
     enum AtmKind { ATM_NONE, ATM_CLOUDS, ATM_SUNBEAMS };

@@ -73,6 +73,7 @@ namespace
         int home_x, home_y;
         int start_node;
         bool following;
+        int level;
     };
 
     NpcSave npc_save[npc_count];
@@ -82,7 +83,8 @@ namespace
         for(int i = 0; i < npc_count; ++i)
         {
             const NpcDef& d = npc_defs[i];
-            npc_save[i] = NpcSave{ d.map, d.x, d.y, d.x, d.y, d.start_node, false };
+            // npc_save[i] = NpcSave{ d.map, d.x, d.y, d.x, d.y, d.start_node, false };
+            npc_save[i] = NpcSave{ d.map, d.x, d.y, d.x, d.y, d.start_node, false, map_default_level(d.map, d.x, d.y + FEET) };
         }
     }
 
@@ -110,6 +112,7 @@ namespace
         int start_node;                // where the next conversation begins
         bool following;                // true = walks after the player
         bool running;                  // followers run when the player gets too far
+        int level;
 
         Npc(int npc_id) :
             id(npc_id),
@@ -123,7 +126,8 @@ namespace
             dir(DOWN), state(NPC_WAIT), timer(60), anim_timer(0), step(0), shown(first_frame(DOWN, false)),
             start_node(npc_save[npc_id].start_node),
             following(npc_save[npc_id].following),
-            running(false)
+            running(false),
+            level(npc_save[npc_id].level)
         {
             sprite.set_bg_priority(1);     // same layer as the player, so roofs and canopies cover them too
             sprite.set_visible(false);     // hidden until the first frame puts them in the right place
@@ -145,13 +149,14 @@ namespace
             s.home_y = n.home_y;
             s.start_node = n.start_node;
             s.following = n.following;
+            s.level = n.level;
         }
         npcs.clear();
     }
 
-    void spawn_npcs(bn::ivector<Npc>& npcs, int map_id, int player_x, int player_y)
+    void spawn_npcs(bn::ivector<Npc>& npcs, int map_id, int player_x, int player_y, int player_level = 0)
     {
-        park_npcs(npcs);                             // remember what the old NPCs were doing, and free them
+        park_npcs(npcs);
 
         for(int i = 0; i < npc_count; ++i)
         {
@@ -160,6 +165,7 @@ namespace
                 npc_save[i].map = map_id;
                 npc_save[i].x = player_x;
                 npc_save[i].y = player_y;
+                npc_save[i].level = player_level;
             }
         }
 
