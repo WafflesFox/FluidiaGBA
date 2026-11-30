@@ -94,7 +94,7 @@ namespace
         const int ny = next_y.integer();
 
         if(!map_walkable(npc.map, nx, ny + FEET)) { return false; }
-        if(!terrain_npc_ok(npc.map, nx, ny + FEET)) { return false; }
+        // if(!terrain_npc_ok(npc.map, nx, ny + FEET)) { return false; }
 
         if(stay_near_home)
         {

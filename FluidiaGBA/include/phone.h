@@ -324,39 +324,31 @@ namespace phone
             app = APP_SETTINGS;
             clear_screen();
             text.generate(SCREEN_CX, -56, "SETTINGS", ui);
-            text.generate(SCREEN_CX, -34, "3D BATTLE", ui);
-            text.generate(SCREEN_CX,  -2, "P1/P2 TINT", ui);
-            text.generate(SCREEN_CX,  30, "3D WORLD", ui);
-            text.generate(SCREEN_CX,  60, "A:FLIP B:BACK", ui);
+            text.generate(SCREEN_CX, -20, "3D BATTLE BG", ui);
+            text.generate(SCREEN_CX,  16, "P1/P2 TINT", ui);
+            text.generate(SCREEN_CX,  54, "A:FLIP B:BACK", ui);
             refresh_settings(text);
         }
 
         void refresh_settings(bn::sprite_text_generator& text)
         {
             display.clear();
-            text.generate(SCREEN_CX, -20, options.battle_3d    ? "ON" : "OFF", display);
-            text.generate(SCREEN_CX,  12, options.battle_tint  ? "ON" : "OFF", display);
-            text.generate(SCREEN_CX,  44, options.overworld_3d ? "ON" : "OFF", display);
-            place_cursor(SCREEN_CX, -20 + settings_sel * 32);
+            text.generate(SCREEN_CX, -4, options.battle_3d   ? "ON" : "OFF", display);
+            text.generate(SCREEN_CX, 32, options.battle_tint ? "ON" : "OFF", display);
+            place_cursor(SCREEN_CX, settings_sel == 0 ? -4 : 32);
         }
 
         void update_settings(bn::sprite_text_generator& text)
         {
-            if(bn::keypad::up_pressed())
+            if(bn::keypad::up_pressed() || bn::keypad::down_pressed())
             {
-                settings_sel = (settings_sel + 2) % 3;
-                refresh_settings(text);
-            }
-            else if(bn::keypad::down_pressed())
-            {
-                settings_sel = (settings_sel + 1) % 3;
+                settings_sel = 1 - settings_sel;
                 refresh_settings(text);
             }
             else if(bn::keypad::a_pressed() || bn::keypad::left_pressed() || bn::keypad::right_pressed())
             {
-                if(settings_sel == 0)      { options.battle_3d    = !options.battle_3d;    }
-                else if(settings_sel == 1) { options.battle_tint  = !options.battle_tint;  }
-                else                       { options.overworld_3d = !options.overworld_3d; }
+                if(settings_sel == 0) { options.battle_3d   = !options.battle_3d;   }
+                else                  { options.battle_tint = !options.battle_tint; }
                 refresh_settings(text);
             }
             else if(bn::keypad::b_pressed())

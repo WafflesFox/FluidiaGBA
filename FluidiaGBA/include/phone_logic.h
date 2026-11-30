@@ -69,7 +69,6 @@ namespace phone
     {
         bool battle_3d = true;
         bool battle_tint = true;
-        bool overworld_3d = true;
     };
 
     struct Stopwatch
