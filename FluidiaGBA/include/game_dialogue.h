@@ -10,32 +10,30 @@ namespace
     struct ChatLine
     {
         char text[CHAT_MAX_CHARS + 2] = {};
+        int len = 0;
     };
 
     inline int wrap_chat(const char* s, ChatLine* out, int max_lines)
     {
-        int len = 0;
-        while(s[len] != 0) { ++len; }
-
         int count = 0;
         int pos = 0;
-        while(pos < len && count < max_lines)
+        while(s[pos] != 0 && count < max_lines)
         {
-            while(pos < len && s[pos] == ' ') { ++pos; }
-            if(pos >= len) { break; }
+            while(s[pos] == ' ') { ++pos; }
+            if(s[pos] == 0) { break; }
 
             int nl = pos;
-            while(nl < len && nl < pos + CHAT_MAX_CHARS && s[nl] != '\n') { ++nl; }
+            while(s[nl] != 0 && nl < pos + CHAT_MAX_CHARS && s[nl] != '\n') { ++nl; }
 
-            int end = nl;
-            if(end < len && s[end] != '\n')
+            int end_i = nl;
+            if(s[end_i] != 0 && s[end_i] != '\n')
             {
-                int cut = end;
+                int cut = end_i;
                 while(cut > pos && s[cut] != ' ') { --cut; }
-                if(cut > pos) { end = cut; }
+                if(cut > pos) { end_i = cut; }
             }
 
-            int trim_end = end;
+            int trim_end = end_i;
             while(trim_end > pos && s[trim_end - 1] == ' ') { --trim_end; }
 
             int n = 0;
@@ -44,12 +42,44 @@ namespace
                 out[count].text[n++] = s[i];
             }
             out[count].text[n] = 0;
+            out[count].len = n;
             ++count;
 
-            pos = end;
-            if(pos < len && s[pos] == '\n') { ++pos; }
+            pos = end_i;
+            if(s[pos] == '\n') { ++pos; }
         }
         return count;
+    }
+
+    inline bool str_eq(const char* a, const char* b)
+    {
+        if(!a || !b) { return false; }
+        int i = 0;
+        while(a[i] != 0 && a[i] == b[i]) { ++i; }
+        return a[i] == 0 && b[i] == 0;
+    }
+
+    inline int resolve_tag(const DialogueNode* nodes, int count, const char* tag)
+    {
+        if(!nodes || !tag) { return DLG_END; }
+        if(str_eq(tag, "@end")) { return DLG_END; }
+        for(int i = 0; i < count; ++i)
+        {
+            if(str_eq(nodes[i].tag, tag)) { return i; }
+        }
+        return DLG_END;
+    }
+
+    inline int resolve_target(const DialogueNode* nodes, int count, int cur, int idx, const char* tag)
+    {
+        if(tag) { return resolve_tag(nodes, count, tag); }
+        if(idx == DLG_NEXT) { return (cur + 1 < count) ? (cur + 1) : DLG_END; }
+        return (idx >= 0 && idx < count) ? idx : DLG_END;
+    }
+
+    inline const char* node_choice_label(const DialogueNode& node, int idx)
+    {
+        return node.choices ? node.choices[idx].text : node.inline_choices[idx].label;
     }
 
     struct Conversation
@@ -64,13 +94,23 @@ namespace
         ChatLine lines[CHAT_MAX_LINES];
         int choice = 0;
         int battle_npc = -1;
+        bool is_night = false;
+        int reveal_chars = 0;
+        int total_page_chars = 0;
+        int type_tick = 0;
         bn::optional<bn::sprite_ptr> portrait;
         bn::vector<bn::sprite_ptr, 64> text_sprites;
         bn::vector<bn::sprite_ptr, 32> choice_sprites;
         bn::vector<bn::sprite_ptr, 4> box;
 
         bool active() const { return npc != nullptr || obj != nullptr; }
+        bool page_done() const { return reveal_chars >= total_page_chars; }
     };
+
+    inline DialogueScript active_script(const Conversation& c)
+    {
+        return c.npc ? c.npc->def->nodes : c.obj->nodes;
+    }
 
     void end_conversation(Conversation& c)
     {
@@ -85,8 +125,8 @@ namespace
 
     void draw_choices(Conversation& c)
     {
-        const DialogueNode* nodes = c.npc ? c.npc->def->nodes : c.obj->nodes;
-        const DialogueNode& node = nodes[c.node];
+        const DialogueScript scr = active_script(c);
+        const DialogueNode& node = scr.nodes[c.node];
         const int n = node.choice_count;
         const int spacing = n <= 2 ? 104 : 74;
 
@@ -99,16 +139,34 @@ namespace
         for(int i = 0; i < n; ++i)
         {
             bn::string<24> label(i == c.choice ? "> " : "  ");
-            label.append(node.choices[i].text);
+            label.append(node_choice_label(node, i));
             chat_text.generate((2 * i - (n - 1)) * spacing / 2, 70, label, c.choice_sprites);
         }
+    }
+
+    int page_char_count(const Conversation& c)
+    {
+        const DialogueScript scr = active_script(c);
+        const DialogueNode& node = scr.nodes[c.node];
+        const bool is_last_page = (c.page + 1 >= c.total_pages);
+        const int per_page = (is_last_page && node.choice_count > 0) ? 2 : CHAT_LINES_PER_PAGE;
+        const int start_line = c.page * CHAT_LINES_PER_PAGE;
+
+        int total = 0;
+        for(int i = 0; i < per_page; ++i)
+        {
+            const int idx = start_line + i;
+            if(idx >= c.line_count) { break; }
+            total += c.lines[idx].len;
+        }
+        return total;
     }
 
     void draw_chat_page(Conversation& c)
     {
         const char* speaker = c.npc ? c.npc->def->name : c.obj->name;
-        const DialogueNode* nodes = c.npc ? c.npc->def->nodes : c.obj->nodes;
-        const DialogueNode& node = nodes[c.node];
+        const DialogueScript scr = active_script(c);
+        const DialogueNode& node = scr.nodes[c.node];
         const bool is_last_page = (c.page + 1 >= c.total_pages);
         const int per_page = (is_last_page && node.choice_count > 0) ? 2 : CHAT_LINES_PER_PAGE;
 
@@ -126,31 +184,89 @@ namespace
         }
 
         const int start_line = c.page * CHAT_LINES_PER_PAGE;
-        for(int i = 0; i < per_page; ++i)
+        int rem = c.reveal_chars;
+        for(int i = 0; i < per_page && rem > 0; ++i)
         {
             const int idx = start_line + i;
             if(idx >= c.line_count) { break; }
-            chat_text.generate(-112, 49 + i * 10, c.lines[idx].text, c.text_sprites);
+            char buf[CHAT_MAX_CHARS + 2];
+            int k = 0;
+            while(c.lines[idx].text[k] != 0 && k < rem && k <= CHAT_MAX_CHARS)
+            {
+                buf[k] = c.lines[idx].text[k];
+                ++k;
+            }
+            buf[k] = 0;
+            rem -= k;
+            if(k > 0)
+            {
+                chat_text.generate(-112, 49 + i * 10, buf, c.text_sprites);
+            }
         }
 
-        if(!is_last_page || (node.choice_count == 0 && node.next != DLG_END))
+        if(c.page_done())
         {
-            chat_text.set_right_alignment();
-            chat_text.generate(114, 72, "v", c.text_sprites);
-        }
-
-        if(is_last_page && node.choice_count > 0)
-        {
-            c.choice = 0;
-            draw_choices(c);
+            if(!is_last_page || node.choice_count == 0)
+            {
+                chat_text.set_right_alignment();
+                chat_text.generate(114, 72, "v", c.text_sprites);
+            }
+            if(is_last_page && node.choice_count > 0)
+            {
+                c.choice = 0;
+                draw_choices(c);
+            }
         }
     }
 
     void show_node(Conversation& c, bn::sprite_text_generator& text)
     {
         (void)text;
-        const DialogueNode* nodes = c.npc ? c.npc->def->nodes : c.obj->nodes;
+        const DialogueScript scr = active_script(c);
+        const DialogueNode* nodes = scr.nodes;
+        const int count = scr.count;
+
+        for(int hop = 0; hop < 16; ++hop)
+        {
+            if(c.node < 0 || c.node >= count) { end_conversation(c); return; }
+            const DialogueNode& cur = nodes[c.node];
+            if(cur.kind == NODE_RAND)
+            {
+                if(cur.rand_count > 0 && cur.rand_tags)
+                {
+                    c.node = resolve_tag(nodes, count, cur.rand_tags[random_int(cur.rand_count)]);
+                }
+                else if(cur.choice_count > 0)
+                {
+                    const InlineChoice& ic = cur.inline_choices[random_int(cur.choice_count)];
+                    c.node = resolve_target(nodes, count, c.node, ic.next, ic.next_tag);
+                }
+                else
+                {
+                    c.node = DLG_END;
+                }
+            }
+            else if(cur.kind == NODE_IF_FOLLOW)
+            {
+                if(c.npc && c.npc->following) { c.node = resolve_target(nodes, count, c.node, cur.next, cur.next_tag); }
+                else                           { c.node = (c.node + 1 < count) ? (c.node + 1) : DLG_END; }
+            }
+            else if(cur.kind == NODE_IF_NIGHT)
+            {
+                if(c.is_night) { c.node = resolve_target(nodes, count, c.node, cur.next, cur.next_tag); }
+                else           { c.node = (c.node + 1 < count) ? (c.node + 1) : DLG_END; }
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        if(c.node < 0 || c.node >= count) { end_conversation(c); return; }
         const DialogueNode& node = nodes[c.node];
+
+        int resolved_start = node.set_start;
+        if(node.set_start_tag) { resolved_start = resolve_tag(nodes, count, node.set_start_tag); }
 
         if(c.npc)
         {
@@ -172,14 +288,13 @@ namespace
             {
                 c.battle_npc = npc.id;
             }
-            if(node.set_start >= 0) { npc.start_node = node.set_start; }
+            if(resolved_start >= 0 && resolved_start < count) { npc.start_node = resolved_start; }
         }
         else if(c.obj && c.obj_id >= 0 && c.obj_id < object_count)
         {
-            if(node.set_start >= 0) { obj_start_node[c.obj_id] = uint8_t(node.set_start); }
+            if(resolved_start >= 0 && resolved_start < count) { obj_start_node[c.obj_id] = uint8_t(resolved_start); }
         }
 
-        // Update 64x64 Portrait sitting on top of the left side of the chat box
         const bn::sprite_item* p_item = c.npc ? c.npc->def->portrait : nullptr;
         if(p_item)
         {
@@ -209,7 +324,6 @@ namespace
         }
         c.page = 0;
 
-        // If the final page has choices and >2 lines on it, spill onto one more page so choices never overlap text
         c.total_pages = (c.line_count + CHAT_LINES_PER_PAGE - 1) / CHAT_LINES_PER_PAGE;
         const int rem = c.line_count - (c.total_pages - 1) * CHAT_LINES_PER_PAGE;
         if(node.choice_count > 0 && rem > 2)
@@ -217,6 +331,9 @@ namespace
             ++c.total_pages;
         }
 
+        c.total_page_chars = page_char_count(c);
+        c.reveal_chars = 0;
+        c.type_tick = 0;
         draw_chat_page(c);
     }
 
@@ -232,11 +349,13 @@ namespace
         }
     }
 
-    void start_conversation(Conversation& c, Npc& npc, int player_x, int player_y, bn::sprite_text_generator& text)
+    void start_conversation(Conversation& c, Npc& npc, int player_x, int player_y,
+                            bn::sprite_text_generator& text, bool is_night = false)
     {
         c.obj = nullptr;
         c.obj_id = -1;
         c.npc = &npc;
+        c.is_night = is_night;
         c.node = npc.start_node;
         face_player(npc, player_x, player_y);
         open_chat_box(c);
@@ -248,6 +367,7 @@ namespace
         c.npc = nullptr;
         c.obj = &obj;
         c.obj_id = &obj - object_defs;
+        c.is_night = false;
         c.node = (c.obj_id >= 0 && c.obj_id < object_count) ? int(obj_start_node[c.obj_id]) : obj.start_node;
         open_chat_box(c);
         show_node(c, text);
@@ -255,23 +375,40 @@ namespace
 
     void update_conversation(Conversation& c, bn::sprite_text_generator& text)
     {
-        const DialogueNode* nodes = c.npc ? c.npc->def->nodes : c.obj->nodes;
-        const DialogueNode& node = nodes[c.node];
-        const bool is_last_page = (c.page + 1 >= c.total_pages);
+        const DialogueScript scr = active_script(c);
+        const DialogueNode& node = scr.nodes[c.node];
 
+        if(!c.page_done())
+        {
+            if(bn::keypad::a_pressed() || bn::keypad::b_pressed())
+            {
+                c.reveal_chars = c.total_page_chars;
+                draw_chat_page(c);
+                return;
+            }
+            ++c.reveal_chars;
+            if(++c.type_tick % 3 == 0) { bn::sound_items::pick.play(bn::fixed(0.25)); }
+            draw_chat_page(c);
+            return;
+        }
+
+        const bool is_last_page = (c.page + 1 >= c.total_pages);
         if(!is_last_page)
         {
             if(bn::keypad::a_pressed() || bn::keypad::b_pressed())
             {
                 sfx(1);
                 ++c.page;
+                c.total_page_chars = page_char_count(c);
+                c.reveal_chars = 0;
+                c.type_tick = 0;
                 draw_chat_page(c);
             }
             return;
         }
 
         bool advance = false;
-        int next = node.next;
+        int next = DLG_END;
 
         if(node.choice_count > 0)
         {
@@ -291,13 +428,22 @@ namespace
             if(bn::keypad::a_pressed())
             {
                 sfx(1);
-                next = node.choices[c.choice].next;
+                if(node.choices)
+                {
+                    next = node.choices[c.choice].next;
+                }
+                else
+                {
+                    const InlineChoice& ic = node.inline_choices[c.choice];
+                    next = resolve_target(scr.nodes, scr.count, c.node, ic.next, ic.next_tag);
+                }
                 advance = true;
             }
         }
-        else if(bn::keypad::a_pressed())
+        else if(bn::keypad::a_pressed() || bn::keypad::b_pressed())
         {
             sfx(1);
+            next = resolve_target(scr.nodes, scr.count, c.node, node.next, node.next_tag);
             advance = true;
         }
 

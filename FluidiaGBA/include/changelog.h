@@ -5,6 +5,7 @@ namespace phone
 {
     constexpr const char* changelog_entries[] =
     {
+        "0.6.2a: FluidiaGBA now has its own original OST, made with Signal MIDI!",
         "0.6.1a: Added dynamic lighting system and Day Night cycle.",
         "0.6.0a: Huge MAP system and chat system overhaul",
         "0.5.5a: Added Dain as a fighter! with all new mechanics",

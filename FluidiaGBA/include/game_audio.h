@@ -26,22 +26,22 @@ namespace
         return MusicTrack{ chunks, lengths_us, N, volume };
     }
     constexpr bn::sound_item title_chunks[] = { bn::sound_items::title_00, bn::sound_items::title_01, bn::sound_items::title_02, bn::sound_items::title_03, bn::sound_items::title_04 };
-    constexpr bn::sound_item game_chunks[]  = { bn::sound_items::game_00, bn::sound_items::game_01, bn::sound_items::game_02, bn::sound_items::game_03, bn::sound_items::game_04 };
     constexpr bn::sound_item house_chunks[] = { bn::sound_items::house_00, bn::sound_items::house_01,bn::sound_items::house_02,bn::sound_items::house_03,bn::sound_items::house_04,bn::sound_items::house_05,bn::sound_items::house_06};
     constexpr bn::sound_item battle_chunks[]= { bn::sound_items::battle_00,bn::sound_items::battle_01,bn::sound_items::battle_02,bn::sound_items::battle_03,bn::sound_items::battle_04,bn::sound_items::battle_05};
 
     constexpr int title_us[] = { 18023764, 17998367, 17998367, 17998367, 15282358 };   // 5 chunks
-    constexpr int game_us[] = { 18024807, 17998367, 17998367, 17998367, 15280090 };   // 5 chunks
     constexpr int house_us[] = { 18023500, 17998375, 17998312, 17998375, 17998375, 17998375, 6688375 };   // 7 chunks
     constexpr int battle_us[] = { 18023937, 18000000, 18000000, 18000000, 18000000, 2665750 };   // 6 chunks
-    constexpr MusicTrack game_track = make_track(game_chunks, game_us);
     constexpr MusicTrack title_track = make_track(title_chunks, title_us);
     constexpr MusicTrack house_track = make_track(house_chunks, house_us);
     constexpr MusicTrack battle_track = make_track(battle_chunks, battle_us);
 
     struct MusicPlayer
     {
+        static constexpr bn::fixed XM_VOLUME = 0.5;
+
         const MusicTrack* track = nullptr;
+        bn::optional<bn::music_item> xm_track;
         int chunk = 0;
         int elapsed_us = 0;
         bn::optional<bn::sound_handle> handle;
@@ -54,11 +54,19 @@ namespace
 
         void play(const MusicTrack& new_track)
         {
-            if(track == &new_track) { return; }
+            if(!xm_track && track == &new_track) { return; }
             stop();
             track = &new_track;
             chunk = 0;
             start_chunk(0);
+        }
+
+        void play_xm(const bn::music_item& item, bn::fixed volume = XM_VOLUME)
+        {
+            if(xm_track && *xm_track == item && bn::music::playing()) { return; }
+            stop();
+            xm_track = item;
+            item.play(volume);
         }
 
         void update()                   // once per frame, same as before
@@ -77,6 +85,8 @@ namespace
         void stop()
         {
             if(handle) { handle->stop(); handle.reset(); }
+            if(xm_track || bn::music::playing()) { bn::music::stop(); }
+            xm_track.reset();
             track = nullptr;
         }
     };

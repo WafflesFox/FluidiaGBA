@@ -2,16 +2,28 @@
 #define GAME_NPC_DATA_H
 
 // ================================================================================================
-// NPC data: shared helpers, traits/buffs, dialogue nodes and every NPC's dialogue
+// NPC data: traits/buffs, fluent dialogue helpers, and every NPC's dialogue
 //
-// Part of main.cpp. Include it ONLY from main.cpp, after main.cpp's own #includes and in the order
-// listed there: it uses everything main.cpp has declared before it.
+// HOW TO WRITE DIALOGUE (Animal Crossing style, zero enums needed!):
+//   line("Text...")                        -> auto-continues to the VERY NEXT entry!
+//   end("Text...")                         -> closes the chat box after this entry
+//   ask_yn("Question?", "@yes", "@no")     -> reusable Yes/No (use nullptr to continue right below, "@end" to close)
+//   ask2("Q?", "Opt1", "@a", "Opt2", "@b") -> inline 2-choice question
+//   ask3("Q?", "A", "@a", "B", "@b", "C", "@c") -> inline 3-choice question
+//   if_following("@tag") / if_night("@tag")     -> jump to @tag if condition holds, else continue below
+//   rand_from(tag_list) / rand2 / rand3         -> pick a random @tag!
+//
+//   Chainable modifiers on any line()/end()/ask*():
+//     .emo(EMO_HAPPY)          change portrait emotion (EMO_NEUTRAL/HAPPY/SAD/ANGRY/SHOCK/SMUG)
+//     .act(ACT_FOLLOW)         trigger action (ACT_FOLLOW / ACT_STOP_FOLLOW / ACT_BATTLE)
+//     .tag_as("@menu")         give this line a jump label
+//     .go("@menu")             jump to a label instead of continuing to the next line
+//     .save_start("@menu")     remember this label as where the NPC starts next time you talk
+//     .end()                   close the chat box after this line
 // ================================================================================================
 
 namespace
 {
-
-    // A tiny random number generator (xorshift). Wandering only needs "random enough".
     unsigned rng_state = 2463534242u;
 
     int random_int(int limit)          // returns 0 .. limit-1
@@ -24,20 +36,13 @@ namespace
 
     enum NpcState { NPC_WAIT, NPC_WALK };
 
-    // ================================================================================
-    // NPCS
-    // PART 1 is the DATA you edit: dialogue + the NPC table.
-    // PART 2 is the machinery that runs them. Adding an NPC should never need PART 2.
-    // ================================================================================
+    constexpr int DLG_END  = -1;     // closes the chat box
+    constexpr int DLG_KEEP = -1;     // leave the NPC's starting node alone
+    constexpr int DLG_NEXT = -2;     // automatically advance to the next entry in the array
 
-    // -------------------------------- PART 1: DATA --------------------------------
+    enum { ACT_NONE, ACT_FOLLOW, ACT_STOP_FOLLOW, ACT_BATTLE };
 
-    constexpr int DLG_END  = -1;     // use as a "next" to close the box
-    constexpr int DLG_KEEP = -1;     // use as "set_start" to leave the NPC's starting node alone
-
-    enum { ACT_NONE, ACT_FOLLOW, ACT_STOP_FOLLOW, ACT_BATTLE};   // things a dialogue node can make the NPC do (ACT_BATTLE: fight starts when the talk ends)
-
-    enum //traits
+    enum // traits
     {
         TRAIT_LAZY      = 1 << 0,
         TRAIT_SPEEDY    = 1 << 1,
@@ -47,15 +52,12 @@ namespace
         TRAIT_PLAYFUL   = 1 << 5,
     };
 
-    // ---- BATTLE BUFFS ----
-    // A follower WITHOUT fighting data can't join a battle, but it stands by and gives you a small bonus from its traits.
-    // All numbers are percents; a follower with two traits gives both. Tune them here, nothing else has to change.
-    constexpr int BUFF_LAZY_PHYS       = 20;   // Lazy:      your A moves (slaps, smashes, aerials) hit 20% harder
-    constexpr int BUFF_SPEEDY_SPEED    = 15;   // Speedy:    you walk 15% faster
-    constexpr int BUFF_INTROVERT_DEF   = 10;   // Introvert: 10% of all damage you take is removed (on top of your own defense)
-    constexpr int BUFF_EXTROVERT_MAGIC = 20;   // Extrovert: your B moves (water gun, aqua jets) hit 20% harder
-    constexpr int BUFF_WALKER_JUMP     = 6;    // Walker:    you jump 6% faster off the ground (about 12% higher)
-    constexpr int BUFF_PLAYFUL_DAMAGE  = 10;   // Playful:   a little more of BOTH A and B damage
+    constexpr int BUFF_LAZY_PHYS       = 20;
+    constexpr int BUFF_SPEEDY_SPEED    = 15;
+    constexpr int BUFF_INTROVERT_DEF   = 10;
+    constexpr int BUFF_EXTROVERT_MAGIC = 20;
+    constexpr int BUFF_WALKER_JUMP     = 6;
+    constexpr int BUFF_PLAYFUL_DAMAGE  = 10;
 
     battle::Buff buff_from_traits(int traits)
     {
@@ -69,11 +71,19 @@ namespace
         return b;
     }
 
-    // one answer the player can pick
     struct Choice
     {
-        const char* text;            // keep it short (about 10 characters if there are 3 answers)
-        int next;                    // node to jump to when picked (DLG_END closes the box)
+        const char* text;
+        int next;
+    };
+
+    constexpr int MAX_INLINE_CHOICES = 3;
+
+    struct InlineChoice
+    {
+        const char* label = nullptr;
+        int next = DLG_NEXT;
+        const char* next_tag = nullptr;
     };
 
     enum Emotion : uint8_t
@@ -86,30 +96,163 @@ namespace
         EMO_SMUG,
     };
 
-    // one box of dialogue. Supports multi-line wrapping & automatic pagination!
-    struct DialogueNode
+    enum NodeKind : uint8_t
     {
-        const char* text;
-        int next;
-        const Choice* choices;
-        int choice_count;
-        int action;
-        int set_start;
-        int emotion;
+        NODE_SAY = 0,
+        NODE_RAND,
+        NODE_IF_FOLLOW,
+        NODE_IF_NIGHT,
     };
 
-    // a plain line:  say("text", next_node, action, new_start_node, emotion)
+    struct DialogueNode
+    {
+        const char* text = "";
+        int next = DLG_NEXT;
+        const Choice* choices = nullptr;
+        int choice_count = 0;
+        int action = ACT_NONE;
+        int set_start = DLG_KEEP;
+        int emotion = EMO_NEUTRAL;
+
+        const char* tag = nullptr;
+        const char* next_tag = nullptr;
+        const char* set_start_tag = nullptr;
+        InlineChoice inline_choices[MAX_INLINE_CHOICES] = {};
+        const char* const* rand_tags = nullptr;
+        int rand_count = 0;
+        uint8_t kind = NODE_SAY;
+
+        constexpr DialogueNode tag_as(const char* t) const      { DialogueNode n = *this; n.tag = t; return n; }
+        constexpr DialogueNode emo(int e) const                 { DialogueNode n = *this; n.emotion = e; return n; }
+        constexpr DialogueNode act(int a) const                 { DialogueNode n = *this; n.action = a; return n; }
+        constexpr DialogueNode go(const char* t) const          { DialogueNode n = *this; n.next_tag = t; return n; }
+        constexpr DialogueNode go(int idx) const                { DialogueNode n = *this; n.next = idx; n.next_tag = nullptr; return n; }
+        constexpr DialogueNode end() const                      { DialogueNode n = *this; n.next = DLG_END; n.next_tag = nullptr; return n; }
+        constexpr DialogueNode save_start(const char* t) const  { DialogueNode n = *this; n.set_start_tag = t; return n; }
+        constexpr DialogueNode save_start(int idx) const        { DialogueNode n = *this; n.set_start = idx; n.set_start_tag = nullptr; return n; }
+    };
+
+    struct DialogueScript
+    {
+        const DialogueNode* nodes = nullptr;
+        int count = 0;
+
+        constexpr DialogueScript() = default;
+        constexpr DialogueScript(decltype(nullptr)) : nodes(nullptr), count(0) {}
+        template<int N>
+        constexpr DialogueScript(const DialogueNode (&arr)[N]) : nodes(arr), count(N) {}
+        constexpr explicit operator bool() const { return nodes != nullptr; }
+    };
+
+    // Legacy helpers (kept 100% compatible with map_maker.py / game_objects.h)
     constexpr DialogueNode say(const char* text, int next = DLG_END, int action = ACT_NONE,
                                int set_start = DLG_KEEP, int emotion = EMO_NEUTRAL)
     {
         return DialogueNode{ text, next, nullptr, 0, action, set_start, emotion };
     }
 
-    // a question:  ask("text", the_choices_array, emotion)
     template<int N>
     constexpr DialogueNode ask(const char* text, const Choice (&choices)[N], int emotion = EMO_NEUTRAL)
     {
         return DialogueNode{ text, DLG_END, choices, N, ACT_NONE, DLG_KEEP, emotion };
+    }
+
+    // Modern Animal-Crossing-style helpers
+    constexpr DialogueNode line(const char* text, int emotion = EMO_NEUTRAL)
+    {
+        return DialogueNode{ text, DLG_NEXT, nullptr, 0, ACT_NONE, DLG_KEEP, emotion };
+    }
+
+    constexpr DialogueNode end(const char* text, int emotion = EMO_NEUTRAL)
+    {
+        return DialogueNode{ text, DLG_END, nullptr, 0, ACT_NONE, DLG_KEEP, emotion };
+    }
+
+    constexpr DialogueNode ask2(const char* text,
+                                const char* label0, const char* tag0,
+                                const char* label1, const char* tag1,
+                                int emotion = EMO_NEUTRAL)
+    {
+        DialogueNode n;
+        n.text = text;
+        n.next = DLG_END;
+        n.choice_count = 2;
+        n.emotion = emotion;
+        n.inline_choices[0] = InlineChoice{ label0, DLG_NEXT, tag0 };
+        n.inline_choices[1] = InlineChoice{ label1, DLG_NEXT, tag1 };
+        return n;
+    }
+
+    constexpr DialogueNode ask3(const char* text,
+                                const char* label0, const char* tag0,
+                                const char* label1, const char* tag1,
+                                const char* label2, const char* tag2,
+                                int emotion = EMO_NEUTRAL)
+    {
+        DialogueNode n;
+        n.text = text;
+        n.next = DLG_END;
+        n.choice_count = 3;
+        n.emotion = emotion;
+        n.inline_choices[0] = InlineChoice{ label0, DLG_NEXT, tag0 };
+        n.inline_choices[1] = InlineChoice{ label1, DLG_NEXT, tag1 };
+        n.inline_choices[2] = InlineChoice{ label2, DLG_NEXT, tag2 };
+        return n;
+    }
+
+    // Reusable Yes/No (pass nullptr to continue to the very next line, or "@end" to close)
+    constexpr DialogueNode ask_yn(const char* text, const char* yes_tag, const char* no_tag, int emotion = EMO_NEUTRAL)
+    {
+        return ask2(text, "Yes", yes_tag, "No", no_tag, emotion);
+    }
+
+    constexpr DialogueNode if_following(const char* then_tag)
+    {
+        DialogueNode n;
+        n.kind = NODE_IF_FOLLOW;
+        n.next = DLG_NEXT;
+        n.next_tag = then_tag;
+        return n;
+    }
+
+    constexpr DialogueNode if_night(const char* then_tag)
+    {
+        DialogueNode n;
+        n.kind = NODE_IF_NIGHT;
+        n.next = DLG_NEXT;
+        n.next_tag = then_tag;
+        return n;
+    }
+
+    template<int N>
+    constexpr DialogueNode rand_from(const char* const (&tags)[N])
+    {
+        DialogueNode n;
+        n.kind = NODE_RAND;
+        n.rand_tags = tags;
+        n.rand_count = N;
+        return n;
+    }
+
+    constexpr DialogueNode rand2(const char* t0, const char* t1)
+    {
+        DialogueNode n;
+        n.kind = NODE_RAND;
+        n.choice_count = 2;
+        n.inline_choices[0] = InlineChoice{ nullptr, DLG_NEXT, t0 };
+        n.inline_choices[1] = InlineChoice{ nullptr, DLG_NEXT, t1 };
+        return n;
+    }
+
+    constexpr DialogueNode rand3(const char* t0, const char* t1, const char* t2)
+    {
+        DialogueNode n;
+        n.kind = NODE_RAND;
+        n.choice_count = 3;
+        n.inline_choices[0] = InlineChoice{ nullptr, DLG_NEXT, t0 };
+        n.inline_choices[1] = InlineChoice{ nullptr, DLG_NEXT, t1 };
+        n.inline_choices[2] = InlineChoice{ nullptr, DLG_NEXT, t2 };
+        return n;
     }
 
     struct NpcDef
@@ -120,158 +263,152 @@ namespace
         int x, y;
         int wander_radius;
         int traits;
-        const DialogueNode* nodes;
+        DialogueScript nodes;
         int start_node;
         const battle::FighterDef* fight = nullptr;
         const bn::sprite_item* portrait = &bn::sprite_items::ow_portraits;
     };
 
     // ---- DIALOGUES ----
-    // Give every node a name here so the tables below stay readable. The ORDER must match snep_nodes[].
-    enum SnepNode
+
+    constexpr const char* rodgey_chats[] = { "@r_chat1", "@r_chat2", "@r_chat3" };
+
+    constexpr DialogueNode rodgey_nodes[] =
     {
-        SNEP_BABE, SNEP_TRAPPED, SNEP_LATER, SNEP_ALONE, SNEP_DOTS, SNEP_UPLOAD, SNEP_FOOTAGE,
-        SNEP_OKAY, SNEP_OKAY_YES, SNEP_OKAY_NO,
-        SNEP_MENU,
-        SNEP_FOLLOW_Q, SNEP_FOLLOW_YES, SNEP_CONCERN,SNEP_FOLLOW_NO,
-        SNEP_STOP_Q, SNEP_STOP_YES, SNEP_STOP_NO,
-        SNEP_FIGHT,
+        line("Yo Waffles!! Look at the view up here!", EMO_HAPPY),
+        end("Come hang out whenever ya want!").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("What's the move, buddy?", "Follow me", "@follow_q", "Chat", "@chat", "Nothing", "@end"),
+
+        rand_from(rodgey_chats).tag_as("@chat"),
+        end("The breeze up on this cliff hits different!", EMO_HAPPY).tag_as("@r_chat1"),
+        end("I bet you can't beat me in a race down the stairs!", EMO_SMUG).tag_as("@r_chat2"),
+        end("Remember: press B to sprint!", EMO_NEUTRAL).tag_as("@r_chat3"),
+
+        ask_yn("Ooh, going on an adventure? Can I come?", nullptr, "@no").tag_as("@follow_q"),
+        end("Heck yeah! Lead the way!", EMO_HAPPY).act(ACT_FOLLOW),
+        end("Aw, alright! I'll stay up here!").tag_as("@no"),
+
+        ask_yn("Want me to wait here?", nullptr, "@keep").tag_as("@stop_q"),
+        end("Gotcha, I'll chill right here!").act(ACT_STOP_FOLLOW),
+        end("Sweet, let's keep rolling!").tag_as("@keep"),
     };
 
-    enum FoxNode
-    {
-        FOX_CLONE, FOX_WOAH, FOX_CONFUSE,
-        FOX_MENU, FOX_YES, FOX_NO,
-        FOX_STOP, FOX_STOP_YES, FOX_STOP_NO,
-        FOX_HUB, FOX_FIGHT_Q, FOX_FIGHT_YES, FOX_FIGHT_NO,
-    };
-
-    enum UmbNode
-    {
-        UMB_START, UMB_GREET, UMB_MAGICAL,
-        UMB_REST,
-        UMB_RECOMMEND, UMB_RECOMMEND_2, UMB_YES, UMB_NO,
-        UMB_STOP_Q, UMB_STOP_Y, UMB_STOP_N,
-        UMB_RECOMMEND3,
-        UMB_FIGHT,
-    };
-    enum HarNode
-    {
-        HAR_START, HAR_EXCITE, HAR_GOOD,
-        HAR_FOLLOW, HAR_YES, HAR_NO,
-        HAR_FOLLOW_Q, HAR_STOP_Y, HAR_STOP_N,
-        HAR_FIGHT,
-    };
-    enum DainNode
-    {
-        DAIN_START, DAIN_EXCITE, DAIN_GOOD,
-        DAIN_FOLLOW, DAIN_YES, DAIN_NO,
-        DAIN_FOLLOW_Q, DAIN_STOP_Y, DAIN_STOP_N,
-        DAIN_FIGHT,
-    };
-
-    constexpr Choice snep_okay_choices[]   = { { "Yes", SNEP_OKAY_YES }, { "Not really", SNEP_OKAY_NO } };
-    constexpr Choice snep_menu_choices[]   = { { "Follow me", SNEP_FOLLOW_Q }, {"Fight",SNEP_FIGHT},{ "Nothing", DLG_END } };
-    constexpr Choice snep_follow_choices[] = { { "Yes", SNEP_FOLLOW_YES }, { "No", SNEP_FOLLOW_NO } };
-    constexpr Choice snep_stop_choices[]   = { { "Wait here", SNEP_STOP_YES }, { "Keep going", SNEP_STOP_NO } };
-    
-    constexpr Choice fox_follow_choices[] = {{"Yes", FOX_YES}, {"No", FOX_NO}};
-    constexpr Choice fox_stop_choices[] = {{"Yes", FOX_STOP_YES}, {"No", FOX_STOP_NO}};
-    constexpr Choice fox_hub_choices[] = {{"Follow", FOX_MENU}, {"Fight", FOX_FIGHT_Q}, {"Nothing", DLG_END}};
-    constexpr Choice fox_fight_choices[] = {{"Lets try", FOX_FIGHT_YES}, {"Nope", FOX_FIGHT_NO}};
-
-    constexpr Choice umb_follow_choices[] = {{"Yes", UMB_YES}, {"No", UMB_NO}, {"Fight", UMB_FIGHT}};
-    constexpr Choice umb_stop_choices[] = {{"Right here", UMB_STOP_Y}, {"Not yet", UMB_STOP_N}, {"Fight", UMB_FIGHT}};
-
-    constexpr Choice har_follow_choices[] = {{"Yes, Dad", HAR_YES}, {"Fight!", HAR_FIGHT}, {"Nah", HAR_NO}};
-    constexpr Choice har_stop_choices[] = {{"Yeah..", HAR_STOP_Y}, {"Fight!", HAR_FIGHT}, {"Not yet.", HAR_STOP_N}};
-
-    constexpr Choice dain_follow_choices[] = {{"Yes, Dad", DAIN_YES},{"Fight!", DAIN_FIGHT},{"Nah", DAIN_NO}};
-    constexpr Choice dain_stop_choices[] = {{"Yeah..", DAIN_STOP_Y},{"Fight!", DAIN_FIGHT},{"Not yet.", DAIN_STOP_N}};
+    constexpr const char* snep_chats[] = { "@chat1", "@chat2", "@chat3" };
 
     constexpr DialogueNode snep_nodes[] =
     {
-        /* SNEP_BABE       */ say("Babe.", SNEP_TRAPPED, ACT_NONE, DLG_KEEP, EMO_NEUTRAL),
-        /* SNEP_TRAPPED    */ say("Why did you trap me in a GBA game?! Look how cozy this new plaza is though...", SNEP_LATER, ACT_NONE, DLG_KEEP, EMO_SHOCK),
-        /* SNEP_LATER      */ say("Im so gonna date you later.", SNEP_ALONE, ACT_NONE, DLG_KEEP, EMO_SMUG),
-        /* SNEP_ALONE      */ say("No one can see us here right?", SNEP_DOTS),
-        /* SNEP_DOTS       */ say("...", SNEP_UPLOAD),
-        /* SNEP_UPLOAD     */ say("Unless you upload the...", SNEP_FOOTAGE),
-        /* SNEP_FOOTAGE    */ say("footage of this game.", SNEP_OKAY),
-        /* SNEP_OKAY       */ ask("Are you okay?", snep_okay_choices),
-        // after either answer, next time you talk to him he starts at SNEP_MENU instead of the intro
-        /* SNEP_OKAY_YES   */ say("Good. I was worried.", DLG_END, ACT_NONE, SNEP_MENU, EMO_HAPPY),
-        /* SNEP_OKAY_NO    */ say("Aw... I'm here for you.", DLG_END, ACT_NONE, SNEP_MENU, EMO_SAD),
-        /* SNEP_MENU       */ ask("Need anything?", snep_menu_choices),
-        /* SNEP_FOLLOW_Q   */ ask("Huh, want me to follow you?", snep_follow_choices),
-        // ACT_FOLLOW turns following on; set_start makes the NEXT talk begin with "want me to wait here?"
-        /* SNEP_FOLLOW_YES */ say("Okay! You can run", SNEP_CONCERN),
-                              say("Im sure I can keep up!", DLG_END, ACT_FOLLOW, SNEP_STOP_Q),
-        /* SNEP_FOLLOW_NO  */ say("Alright, I'll stay here."),
-        /* SNEP_STOP_Q     */ ask("Want me to wait here?", snep_stop_choices),
-        /* SNEP_STOP_YES   */ say("Okay, I'll wait here.", DLG_END, ACT_STOP_FOLLOW, SNEP_MENU),
-        /* SNEP_STOP_NO    */ say("Okay, lets go!"),
-                              say("Aight, lets train :3", DLG_END, ACT_BATTLE),
+        line("Babe."),
+        line("Why did you trap me in a GBA game?! Look how cozy this new plaza is though...", EMO_SHOCK),
+        line("Im so gonna date you later.", EMO_SMUG),
+        line("No one can see us here right?"),
+        line("..."),
+        line("Unless you upload the footage of this game."),
+        ask2("Are you okay?", "Yes", "@ok_yes", "Not really", "@ok_no"),
+
+        end("Good. I was worried.", EMO_HAPPY).tag_as("@ok_yes").save_start("@menu"),
+        end("Aw... I'm here for you.", EMO_SAD).tag_as("@ok_no").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("Need anything?", "Follow me", "@follow_q", "Chat", "@chat", "Fight", "@fight"),
+
+        rand_from(snep_chats).tag_as("@chat"),
+        end("Just enjoying the breeze with you.", EMO_HAPPY).tag_as("@chat1"),
+        end("Don't forget to check your phone clock!", EMO_SMUG).tag_as("@chat2"),
+        end("Whenever you wanna spar, just say the word!", EMO_NEUTRAL).tag_as("@chat3"),
+
+        ask_yn("Huh, want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
+        line("Okay! You can run."),
+        end("Im sure I can keep up!").act(ACT_FOLLOW),
+        end("Alright, I'll stay here.").tag_as("@follow_no"),
+
+        ask3("Want me to wait here?", "Wait here", nullptr, "Keep going", "@keep", "Fight", "@fight").tag_as("@stop_q"),
+        end("Okay, I'll wait here.").act(ACT_STOP_FOLLOW),
+        end("Okay, lets go!").tag_as("@keep"),
+
+        end("Aight, lets train :3").tag_as("@fight").act(ACT_BATTLE),
     };
 
-    constexpr DialogueNode fox_nodes[]=
+    constexpr DialogueNode fox_nodes[] =
     {
-        say("Woah!", FOX_WOAH, ACT_NONE, DLG_KEEP, EMO_SHOCK),
-        say("You're Me! I'm You! How did two Waffles end up in the same plaza?", FOX_CONFUSE, ACT_NONE, DLG_KEEP, EMO_SHOCK),
-        say("Well hi there cutie!", DLG_END, ACT_NONE, FOX_HUB, EMO_HAPPY),
-        ask("Huh, want me to follow you?", fox_follow_choices),
-        say("Oh, Okay. Lets go :3", DLG_END, ACT_FOLLOW, FOX_STOP ),
-        say("Oh, uhm okay then,"),
-        ask("Want me to stop following you?",fox_stop_choices),
-        say("Okay then, Unfollowed!", DLG_END, ACT_STOP_FOLLOW, FOX_HUB),
-        say("Okay, lets gooo uwu!"),
-        ask("What's up, me?", fox_hub_choices),                          // FOX_HUB: talking to him now starts here
-        ask("Fight? Me versus me!", fox_fight_choices),                  // FOX_FIGHT_Q
-        say("Im gonna wet you. Literally uwu", DLG_END, ACT_BATTLE),     // FOX_FIGHT_YES: the battle starts when this line is closed
-        say("Aww... maybe later."),                                      // FOX_FIGHT_NO
-    };
-    constexpr DialogueNode umb_nodes[]=
-    {
-        say("Wsg Waffles owo", UMB_GREET),
-        say("I'm just chilling in this forest", UMB_MAGICAL),
-        say("I'm thinking of practicing my Dark Magic", DLG_END, ACT_NONE, UMB_REST),
-        say("Still working on it owo", DLG_END, ACT_NONE, UMB_RECOMMEND),
-        say("Do you know a better place for me", UMB_RECOMMEND_2),
-        ask("to practice my dark magic?", umb_follow_choices),
-        say("Alright owo, show me", DLG_END, ACT_FOLLOW, UMB_STOP_Q),
-        say("Aww, alright then."),
-        ask("So... Here?", umb_stop_choices),
-        say("Alright, Thanks!", DLG_END, ACT_STOP_FOLLOW, UMB_RECOMMEND3),
-        say("Oooo Alr"),
-        say("Yeah this is better.. but", UMB_RECOMMEND),
-        say("Alright, let's battle owo!", DLG_END, ACT_BATTLE),
+        line("Woah!", EMO_SHOCK),
+        line("You're Me! I'm You! How did two Waffles end up in the same plaza?", EMO_SHOCK),
+        end("Well hi there cutie!", EMO_HAPPY).save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("What's up, me?", "Follow", "@follow_q", "Fight", "@fight_q", "Nothing", "@end"),
+
+        ask_yn("Huh, want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
+        end("Oh, Okay. Lets go :3").act(ACT_FOLLOW),
+        end("Oh, uhm okay then.").tag_as("@follow_no"),
+
+        ask_yn("Want me to stop following you?", nullptr, "@keep").tag_as("@stop_q"),
+        end("Okay then, Unfollowed!").act(ACT_STOP_FOLLOW),
+        end("Okay, lets gooo uwu!").tag_as("@keep"),
+
+        ask2("Fight? Me versus me!", "Lets try", nullptr, "Nope", "@end").tag_as("@fight_q"),
+        end("Im gonna wet you. Literally uwu").act(ACT_BATTLE),
     };
 
-    constexpr DialogueNode harue_nodes[]=
+    constexpr DialogueNode umb_nodes[] =
     {
-        say("Heyya Son, Good day!", HAR_EXCITE),
-        say("I cant wait to fight soon.", HAR_GOOD),
-        say("Just polishing my ol weapon yknow?", DLG_END, ACT_NONE, HAR_FOLLOW),
-        ask("Huh, want to show me something?", har_follow_choices),
-        say("Oh, lead the way son!", DLG_END, ACT_FOLLOW, HAR_FOLLOW_Q),
-        say("Goodluck out there"),
-        ask("Is that all, Son?", har_stop_choices),
-        say("That was fun.", DLG_END, ACT_STOP_FOLLOW, HAR_FOLLOW),
-        say("Okie dokie then. Lead the way!"),
-        say("Alright son, show me what you got!", DLG_END, ACT_BATTLE),
+        line("Wsg Waffles owo"),
+        line("I'm just chilling in this forest."),
+        end("I'm thinking of practicing my Dark Magic.").save_start("@rest"),
+
+        end("Still working on it owo").tag_as("@rest").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        // line("Do you know a better place for me"),
+        ask3("Do you know a better place for me to practice my dark magic?", "Yes", nullptr, "No", "@no", "Fight", "@fight"),
+        end("Alright owo, show me!").act(ACT_FOLLOW),
+        end("Aww, alright then.").tag_as("@no"),
+
+        ask3("So... Here?", "Right here", nullptr, "Not yet", "@keep", "Fight", "@fight").tag_as("@stop_q"),
+        end("Alright, Thanks!").act(ACT_STOP_FOLLOW).save_start("@moved"),
+        end("Oooo Alr").tag_as("@keep"),
+
+        if_following("@stop_q").tag_as("@moved"),
+        line("Yeah this is better.. but").go("@menu"),
+
+        end("Alright, let's battle owo!").tag_as("@fight").act(ACT_BATTLE),
     };
-    constexpr DialogueNode dain_nodes[]=
+
+    constexpr DialogueNode harue_nodes[] =
     {
-        say("Hey Son, How are you? hm?", DAIN_EXCITE),
-        say("Just cooking up meal for us", DAIN_GOOD),
-        say("I cant wait to support you on your journey", DLG_END, ACT_NONE, DAIN_FOLLOW),
-        ask("Hm? follow you?", dain_follow_choices),
-        say("Mm okie, go", DLG_END, ACT_FOLLOW, DAIN_FOLLOW_Q),
-        say("Goodluck out there"),
-        ask("Is that all, Son?", dain_stop_choices),
-        say("That was fun.", DLG_END, ACT_STOP_FOLLOW, DAIN_FOLLOW),
-        say("Okie dokie, let's keep going!"),
-        say("Alright son, show me your cooking!", DLG_END, ACT_BATTLE),
+        line("Heyya Son, Good day!"),
+        line("I cant wait to fight soon."),
+        end("Just polishing my ol weapon yknow?").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("Huh, want to show me something?", "Yes, Dad", nullptr, "Fight!", "@fight", "Nah", "@nah"),
+        end("Oh, lead the way son!").act(ACT_FOLLOW),
+        end("Goodluck out there.").tag_as("@nah"),
+
+        ask3("Is that all, Son?", "Yeah..", nullptr, "Fight!", "@fight", "Not yet.", "@keep").tag_as("@stop_q"),
+        end("That was fun.").act(ACT_STOP_FOLLOW),
+        end("Okie dokie then. Lead the way!").tag_as("@keep"),
+
+        end("Alright son, show me what you got!").tag_as("@fight").act(ACT_BATTLE),
+    };
+
+    constexpr DialogueNode dain_nodes[] =
+    {
+        line("Hey Son, How are you? hm?"),
+        line("Just cooking up meal for us."),
+        end("I cant wait to support you on your journey.").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("Hm? follow you?", "Yes, Dad", nullptr, "Fight!", "@fight", "Nah", "@nah"),
+        end("Mm okie, go").act(ACT_FOLLOW),
+        end("Goodluck out there.").tag_as("@nah"),
+
+        ask3("Is that all, Son?", "Yeah..", nullptr, "Fight!", "@fight", "Not yet.", "@keep").tag_as("@stop_q"),
+        end("That was fun.").act(ACT_STOP_FOLLOW),
+        end("Okie dokie, let's keep going!").tag_as("@keep"),
+
+        end("Alright son, show me your cooking!").tag_as("@fight").act(ACT_BATTLE),
     };
 }
 

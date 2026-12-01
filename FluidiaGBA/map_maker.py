@@ -764,7 +764,7 @@ namespace
         int map;
         int x, y;
         int level;
-        const DialogueNode* nodes;
+        DialogueScript nodes;
         int start_node = 0;
         const bn::sprite_item* sprite_item = nullptr;
         int sprite_frame = 0;
@@ -1082,7 +1082,7 @@ def register_world_in_cpp(ns, map_id, display_name, proj):
             nullptr,
             nullptr, {ns}::tiles_w, {ns}::tiles_h,
             {ns}_warps, sizeof({ns}_warps) / sizeof({ns}_warps[0]),
-            &game_track, &world_stage, &battle_track,
+            nullptr, &world_stage, &battle_track,
             ATM_CLOUDS,
             &{ns}::tilemap,
             {ns}::trees, {ns}::tree_count,

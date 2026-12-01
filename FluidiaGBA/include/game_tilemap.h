@@ -94,10 +94,10 @@ namespace
                         else
                         {
                             const int sx = wx & 1;
-                            const int col = (mt & 7) + ((mt >> 7) * 8);
-                            const int row = (mt >> 3) & 15;
-                            const int tx = col * 2 + sx;
-                            const int ty = row * 2 + sy;
+                            const int mt_col = (mt & 7) + ((mt >> 7) * 8);
+                            const int mt_row = (mt >> 3) & 15;
+                            const int tx = mt_col * 2 + sx;
+                            const int ty = mt_row * 2 + sy;
                             _cells[dst_idx] = ts_map.cell(tx, ty);
                         }
                     }

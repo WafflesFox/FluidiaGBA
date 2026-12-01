@@ -18,11 +18,12 @@ namespace
     constexpr NpcDef npc_defs[] =
     {
         //  name       sprite                    map        x                        y                      wander    traits          nodes       start
-        { "Filip:",  &bn::sprite_items::snep,  MAP_WORLD, world::pixel_w / 2 + 88, world::pixel_h / 2 + 8,  48 * T,   TRAIT_EXTROVERT, snep_nodes, SNEP_BABE, &snep_fighter},
-        { "Waffles:", &bn::sprite_items::waffle, MAP_WORLD, world::pixel_w/2 + 50, world::pixel_h/2 + 10, 90 * T, TRAIT_PLAYFUL | TRAIT_INTROVERT, fox_nodes, FOX_CLONE, &waffle_fighter},
-        { "Umbreon:", &bn::sprite_items::umbreon, MAP_WORLD2, world::pixel_w/2 + 50, world::pixel_h/2 + 30, 30 * T, TRAIT_LAZY | TRAIT_WALKER, umb_nodes, UMB_START, &umb_fighter},
-        { "Harue: ", &bn::sprite_items::harue, MAP_HOUSE, 5*T, 7*T, 10*T, TRAIT_EXTROVERT, harue_nodes, HAR_START, &har_fighter },
-        { "Dain: ", &bn::sprite_items::dain, MAP_HOUSE, 7*T, 8*T, 10*T, TRAIT_INTROVERT, dain_nodes, DAIN_START, &dain_fighter},
+        { "Filip:",   &bn::sprite_items::snep,    MAP_WORLD,  world::pixel_w / 2 + 88, world::pixel_h / 2 + 8,  48 * T, TRAIT_EXTROVERT,                  snep_nodes,  0, &snep_fighter },
+        { "Waffles:", &bn::sprite_items::waffle,  MAP_WORLD,  world::pixel_w / 2 + 50, world::pixel_h / 2 + 10, 90 * T, TRAIT_PLAYFUL | TRAIT_INTROVERT,  fox_nodes,   0, &waffle_fighter },
+        { "Umbreon:", &bn::sprite_items::umbreon, MAP_WORLD2, world::pixel_w / 2 + 50, world::pixel_h / 2 + 30, 30 * T, TRAIT_LAZY | TRAIT_WALKER,        umb_nodes,   0, &umb_fighter },
+        { "Harue: ",  &bn::sprite_items::harue,   MAP_HOUSE,  5 * T,                   7 * T,                   10 * T, TRAIT_EXTROVERT,                  harue_nodes, 0, &har_fighter },
+        { "Dain: ",   &bn::sprite_items::dain,    MAP_HOUSE,  7 * T,                   8 * T,                   10 * T, TRAIT_INTROVERT,                  dain_nodes,  0, &dain_fighter },
+        { "Rodgey: ", &bn::sprite_items::rodgey, MAP_WORLD, 29*T, 13*T, 30*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL, rodgey_nodes, 0, nullptr},
     };
     constexpr int npc_count = sizeof(npc_defs) / sizeof(npc_defs[0]);
 

@@ -2,18 +2,24 @@
 #define PHONE_H
 
 // ================================================================================================
-// THE PHONE: the part that DRAWS and reads buttons. The rules of the apps live in phone_logic.h.
-// Everything on screen is sprites, so keep an eye on the 128-sprite limit (see LOG_LINES below).
+// THE PHONE (FULLSCREEN): draws and reads buttons. Rules live in phone_logic.h.
+// Uses regular BG wallpaper layers instead of body sprites so sprite palettes stay lean.
 // ================================================================================================
 
+#include "bn_bg_palettes.h"
+#include "bn_color.h"
 #include "bn_fixed.h"
 #include "bn_keypad.h"
 #include "bn_optional.h"
+#include "bn_regular_bg_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
 #include "bn_vector.h"
 
-#include "bn_sprite_items_phone_body.h"
+#include "bn_regular_bg_items_layer_2_mountains.h"
+#include "bn_regular_bg_items_layer_3_hills.h"
+#include "bn_regular_bg_items_layer_4_forest.h"
+
 #include "bn_sprite_items_phone_icons.h"
 #include "bn_sprite_items_phone_cursor.h"
 #include "bn_sprite_items_phone_fill.h"
@@ -26,11 +32,10 @@
 
 namespace phone
 {
-    // ---- where things are (screen coordinates: 0,0 is the middle, y goes DOWN) ----
-    constexpr int PHONE_LEFT = -8;                 // the phone is 128 x 160 pixels and sits on the right
-    constexpr int SCREEN_L   = 0;                  // the phone's own screen: x from 0 to 112, y from -66 to 66
+    // ---- fullscreen coordinates: 240 x 160 centered at (0, 0), y goes DOWN ----
+    constexpr int SCREEN_L   = -112;
     constexpr int SCREEN_R   = 112;
-    constexpr int SCREEN_CX  = 56;
+    constexpr int SCREEN_CX  = 0;
 
     // ---- the calculator keypad ----
     constexpr int KEY_ROWS = 5;
@@ -49,17 +54,17 @@ namespace phone
         static char single[2] = { 0, 0 };
         if(k == 'N') { return "+/-"; }
         if(k == 'Z') { return "00"; }
-        single[0] = k;                              // the text generator reads it at once, so one shared buffer is fine
+        single[0] = k;
         return single;
     }
 
-    inline int key_x(int col) { return SCREEN_L + 14 + col * 28; }
-    inline int key_y(int row) { return -18 + row * 18; }
+    inline int key_x(int col) { return -60 + col * 40; }
+    inline int key_y(int row) { return -14 + row * 20; }
 
     // ---- the changelog ----
-    constexpr int LOG_WIDTH = 13;                  // characters per line (must be 15 or less)
-    constexpr int LOG_LINES = 5;                   // lines shown at once: each character is a SPRITE, so don't go wild
-    constexpr int LOG_MAX   = 96;                  // total wrapped lines kept in memory
+    constexpr int LOG_WIDTH = 28;
+    constexpr int LOG_LINES = 6;
+    constexpr int LOG_MAX   = 64;
 
     enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
 
@@ -67,8 +72,8 @@ namespace phone
     constexpr int APP_IDS[APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
     constexpr const char* APP_NAMES[APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock" };
 
-    inline int home_x(int i) { return SCREEN_CX + (i % 3 - 1) * 36; }     // 3 icons per row
-    inline int home_y(int i) { return -16 + (i / 3) * 44; }                // the label is 24 below the icon
+    inline int home_x(int i) { return (i % 3 - 1) * 68; }
+    inline int home_y(int i) { return -20 + (i / 3) * 50; }
 
     class Phone
     {
@@ -83,13 +88,15 @@ namespace phone
             clock = game_clock;
             shown_clock_min = -1;
             if(!debug_enabled && settings_sel >= 3) { settings_sel = 0; }
+            text.set_bg_priority(0);
+            text.set_center_alignment();
             go_home(text);
         }
 
-        // call once per frame while the phone is open
         void update(bn::sprite_text_generator& text)
         {
             ++ticks;
+            update_wallpaper();
             switch(app)
             {
                 case APP_CALC:      update_calc(text);      break;
@@ -108,11 +115,15 @@ namespace phone
         int app = APP_HOME;
         unsigned ticks = 0;
 
-        // everything on screen is kept in these, so clearing a vector removes those sprites
-        bn::vector<bn::sprite_ptr, 20> body;       // the phone itself
-        bn::vector<bn::sprite_ptr, 48> ui;         // labels and icons that stay put
-        bn::vector<bn::sprite_ptr, 80> display;    // text that changes (calculator display, score, changelog lines)
-        bn::optional<bn::sprite_ptr> cursor;       // the highlight rectangle
+        bn::optional<bn::regular_bg_ptr> bg_mountains;
+        bn::optional<bn::regular_bg_ptr> bg_hills;
+        bn::optional<bn::regular_bg_ptr> bg_forest;
+        bn::fixed wall_cam = 0;
+        bn::fixed wall_step = 0.2;
+
+        bn::vector<bn::sprite_ptr, 48> ui;
+        bn::vector<bn::sprite_ptr, 96> display;
+        bn::optional<bn::sprite_ptr> cursor;
 
         int home_sel = 0;
 
@@ -131,14 +142,61 @@ namespace phone
         int log_scroll = 0;
 
         FlappyBird bird;
-        bn::vector<bn::sprite_ptr, 12> fill;       // sky backdrop for the full-screen game
-        bn::vector<bn::sprite_ptr, 18> pipes;      // 3 pipes x (3 pieces above the gap + 3 below)
+        bn::vector<bn::sprite_ptr, 12> fill;
+        bn::vector<bn::sprite_ptr, 18> pipes;
         bn::optional<bn::sprite_ptr> bird_sprite;
         int bird_frame = -1;
         int shown_score = -1;
         int shown_state = -1;
 
         // ---------------------------------------------------------------- shared helpers
+
+        void make_wallpaper()
+        {
+            if(!bg_mountains)
+            {
+                bg_mountains = bn::regular_bg_items::layer_2_mountains.create_bg(0, 0);
+                bg_mountains->set_priority(3);
+            }
+            if(!bg_hills)
+            {
+                bg_hills = bn::regular_bg_items::layer_3_hills.create_bg(0, 0);
+                bg_hills->set_priority(2);
+            }
+            if(!bg_forest)
+            {
+                bg_forest = bn::regular_bg_items::layer_4_forest.create_bg(0, 0);
+                bg_forest->set_priority(1);
+            }
+            bn::bg_palettes::set_fade(bn::color(2, 4, 12), bn::fixed(0.55));
+        }
+
+        void clear_wallpaper()
+        {
+            bg_forest.reset();
+            bg_hills.reset();
+            bg_mountains.reset();
+            bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
+        }
+
+        void update_wallpaper()
+        {
+            if(!bg_mountains) { return; }
+            wall_cam += wall_step;
+            if(wall_cam > 48 || wall_cam < -48) { wall_step = -wall_step; }
+            bg_mountains->set_x(-wall_cam * bn::fixed(0.25));
+            if(bg_hills)  { bg_hills->set_x(-wall_cam * bn::fixed(0.5)); }
+            if(bg_forest) { bg_forest->set_x(-wall_cam); }
+        }
+
+        void style_text_sprites(bn::ivector<bn::sprite_ptr>& vec)
+        {
+            for(bn::sprite_ptr& sp : vec)
+            {
+                sp.set_bg_priority(0);
+                sp.set_z_order(-4);
+            }
+        }
 
         void clear_screen()
         {
@@ -154,27 +212,13 @@ namespace phone
             bird_sprite.reset();
         }
 
-        void make_body()
-        {
-            body.clear();
-            for(int r = 0; r < 5; ++r)
-            {
-                for(int c = 0; c < 4; ++c)
-                {
-                    bn::sprite_ptr s = bn::sprite_items::phone_body.create_sprite(
-                            bn::fixed(PHONE_LEFT + 16 + c * 32), bn::fixed(-64 + r * 32), r * 4 + c);
-                    s.set_bg_priority(0);          // in front of the map, roofs included
-                    body.push_back(s);
-                }
-            }
-        }
-
         void place_cursor(int x, int y)
         {
             if(!cursor)
             {
                 cursor = bn::sprite_items::phone_cursor.create_sprite(bn::fixed(x), bn::fixed(y));
                 cursor->set_bg_priority(0);
+                cursor->set_z_order(-1);
             }
             else
             {
@@ -185,9 +229,9 @@ namespace phone
         void close()
         {
             is_open = false;
-            body.clear();
             clear_screen();
             clear_flappy();
+            clear_wallpaper();
         }
 
         // ---------------------------------------------------------------- HOME
@@ -197,9 +241,13 @@ namespace phone
             app = APP_HOME;
             clear_flappy();
             clear_screen();
-            make_body();
+            make_wallpaper();
 
-            text.generate(SCREEN_CX, -58, "PHONE", ui);
+            text.set_left_alignment();
+            text.generate(SCREEN_L + 4, -64, "PHONE", ui);
+            text.set_center_alignment();
+            text.generate(SCREEN_CX, 70, "A:OPEN   B/L:EXIT", ui);
+
             for(int i = 0; i < APP_COUNT; ++i)
             {
                 bn::sprite_ptr icon = (APP_IDS[i] == APP_SETTINGS)
@@ -207,9 +255,11 @@ namespace phone
                     : bn::sprite_items::phone_icons.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)),
                                                                   APP_IDS[i] == APP_CLOCK ? 3 : i);
                 icon.set_bg_priority(0);
+                icon.set_z_order(0);
                 ui.push_back(icon);
                 text.generate(home_x(i), home_y(i) + 24, APP_NAMES[i], ui);
             }
+            style_text_sprites(ui);
             place_cursor(home_x(home_sel), home_y(home_sel) + 24);
             refresh_home_clock(text);
         }
@@ -219,9 +269,12 @@ namespace phone
             display.clear();
             if(!clock) { return; }
             shown_clock_min = clock->minutes;
-            char buf[12];
+            char buf[16];
             clock->format_12h(buf);
-            text.generate(SCREEN_CX, -43, buf, display);
+            text.set_right_alignment();
+            text.generate(SCREEN_R - 4, -64, buf, display);
+            text.set_center_alignment();
+            style_text_sprites(display);
         }
 
         void open_app(int id, bn::sprite_text_generator& text)
@@ -254,8 +307,8 @@ namespace phone
                 place_cursor(home_x(home_sel), home_y(home_sel) + 24);
             }
 
-            if(bn::keypad::a_pressed())                                   { open_app(APP_IDS[home_sel], text); }
-            else if(bn::keypad::b_pressed() || bn::keypad::l_pressed())   { close(); }
+            if(bn::keypad::a_pressed())                                 { open_app(APP_IDS[home_sel], text); }
+            else if(bn::keypad::b_pressed() || bn::keypad::l_pressed()) { close(); }
         }
 
         // ---------------------------------------------------------------- CALCULATOR
@@ -266,6 +319,9 @@ namespace phone
             clear_screen();
             calc.clear();
 
+            text.set_left_alignment();
+            text.generate(-80, -60, "CALC", ui);
+            text.set_center_alignment();
             for(int r = 0; r < KEY_ROWS; ++r)
             {
                 for(int c = 0; c < KEY_COLS; ++c)
@@ -273,6 +329,7 @@ namespace phone
                     text.generate(key_x(c), key_y(r), key_label(KEYS[r][c]), ui);
                 }
             }
+            style_text_sprites(ui);
             place_cursor(key_x(calc_col), key_y(calc_row));
             refresh_calc(text);
         }
@@ -285,10 +342,11 @@ namespace phone
             calc.main_line(big_line);
 
             display.clear();
-            text.set_right_alignment();                     // numbers line up on the right edge
-            text.generate(SCREEN_R - 4, -56, small_line, display);
-            text.generate(SCREEN_R - 4, -38, big_line, display);
-            text.set_center_alignment();                    // the rest of the game expects centered text
+            text.set_right_alignment();
+            text.generate(80, -60, small_line, display);
+            text.generate(80, -40, big_line, display);
+            text.set_center_alignment();
+            style_text_sprites(display);
         }
 
         void update_calc(bn::sprite_text_generator& text)
@@ -311,33 +369,38 @@ namespace phone
                 go_home(text);
             }
         }
+
+        // ---------------------------------------------------------------- STOPWATCH
+
         void open_stopwatch(bn::sprite_text_generator& text)
         {
             app = APP_STOPWATCH;
-            clear_screen();                                          // always start by wiping the previous screen
-            text.generate(SCREEN_CX, -56, "STOPWATCH", ui);          // text that never changes goes in ui
-            text.generate(SCREEN_CX, 30, "A: start/stop", ui);
-            text.generate(SCREEN_CX, 48, "DOWN: reset", ui);
+            clear_screen();
+            text.generate(SCREEN_CX, -58, "STOPWATCH", ui);
+            text.generate(SCREEN_CX, 32, "A: START / STOP", ui);
+            text.generate(SCREEN_CX, 52, "DOWN: RESET   B: BACK", ui);
+            style_text_sprites(ui);
             refresh_stopwatch(text);
         }
 
         void refresh_stopwatch(bn::sprite_text_generator& text)
         {
-            display.clear();                                         // text that changes goes in display
+            display.clear();
             char time_text[12];
             stopwatch.format(time_text);
             text.generate(SCREEN_CX, -10, time_text, display);
+            style_text_sprites(display);
             shown_tenths = stopwatch.frames / 6;
         }
 
         void update_stopwatch(bn::sprite_text_generator& text)
         {
-            stopwatch.update();                                      // the rules count the frames
+            stopwatch.update();
             if(bn::keypad::a_pressed())         { stopwatch.toggle(); }
             else if(bn::keypad::down_pressed()) { stopwatch.reset(); }
-            else if(bn::keypad::b_pressed())    { go_home(text); return; }   // B always goes back
+            else if(bn::keypad::b_pressed())    { go_home(text); return; }
 
-            if(stopwatch.frames / 6 != shown_tenths) { refresh_stopwatch(text); }   // redraw only when the digit changes
+            if(stopwatch.frames / 6 != shown_tenths) { refresh_stopwatch(text); }
         }
 
         // ---------------------------------------------------------------- CLOCK
@@ -346,8 +409,9 @@ namespace phone
         {
             app = APP_CLOCK;
             clear_screen();
-            text.generate(SCREEN_CX, -56, "CLOCK", ui);
-            text.generate(SCREEN_CX,  56, debug_enabled ? "L/R:HR  B:BACK" : "B: BACK", ui);
+            text.generate(SCREEN_CX, -58, "CLOCK", ui);
+            text.generate(SCREEN_CX,  62, debug_enabled ? "L/R: +/-1 HR   B: BACK" : "B: BACK", ui);
+            style_text_sprites(ui);
             shown_clock_min = -1;
             refresh_clock(text);
         }
@@ -358,6 +422,7 @@ namespace phone
             if(!clock)
             {
                 text.generate(SCREEN_CX, 0, "--:--", display);
+                style_text_sprites(display);
                 return;
             }
             shown_clock_min = clock->minutes;
@@ -368,9 +433,10 @@ namespace phone
             clock->format_24h(t24);
 
             text.generate(SCREEN_CX, -26, t12, display);
-            text.generate(SCREEN_CX, -8,  t24, display);
-            text.generate(SCREEN_CX,  14, clock->phase_name(), display);
-            text.generate(SCREEN_CX,  32, clock->next_phase_label(), display);
+            text.generate(SCREEN_CX,  -6, t24, display);
+            text.generate(SCREEN_CX,  18, clock->phase_name(), display);
+            text.generate(SCREEN_CX,  36, clock->next_phase_label(), display);
+            style_text_sprites(display);
         }
 
         void update_clock(bn::sprite_text_generator& text)
@@ -393,23 +459,25 @@ namespace phone
             app = APP_SETTINGS;
             clear_screen();
             if(!debug_enabled && settings_sel >= 3) { settings_sel = 0; }
+            text.generate(SCREEN_CX, -60, debug_enabled ? "DEBUG SETTINGS" : "SETTINGS", ui);
+            text.generate(SCREEN_CX,  64, "A: CHANGE   B: BACK", ui);
+
+            text.set_left_alignment();
             if(debug_enabled)
             {
-                text.generate(SCREEN_CX, -58, "DBG OPTS", ui);
-                text.generate(SCREEN_CX, -38, "3D BG", ui);
-                text.generate(SCREEN_CX, -12, "P1/P2", ui);
-                text.generate(SCREEN_CX,  14, "RIM", ui);
-                text.generate(SCREEN_CX,  40, "TIME", ui);
-                text.generate(SCREEN_CX,  62, "A:SET B:OK", ui);
+                text.generate(-96, -30, "3D BATTLE BG", ui);
+                text.generate(-96,  -6, "P1 / P2 TINT", ui);
+                text.generate(-96,  18, "RIM LIGHTING", ui);
+                text.generate(-96,  42, "TIME OF DAY", ui);
             }
             else
             {
-                text.generate(SCREEN_CX, -56, "SETTINGS", ui);
-                text.generate(SCREEN_CX, -34, "3D BG", ui);
-                text.generate(SCREEN_CX,  -4, "P1/P2", ui);
-                text.generate(SCREEN_CX,  26, "RIM", ui);
-                text.generate(SCREEN_CX,  58, "A:SET B:OK", ui);
+                text.generate(-96, -22, "3D BATTLE BG", ui);
+                text.generate(-96,   8, "P1 / P2 TINT", ui);
+                text.generate(-96,  38, "RIM LIGHTING", ui);
             }
+            text.set_center_alignment();
+            style_text_sprites(ui);
             refresh_settings(text);
         }
 
@@ -419,21 +487,22 @@ namespace phone
             if(debug_enabled)
             {
                 static constexpr const char* tod_names[4] = { "AUTO", "DAY", "DUSK", "NIGHT" };
-                static constexpr int row_y[4] = { -27, -1, 25, 51 };
-                text.generate(SCREEN_CX, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
-                text.generate(SCREEN_CX, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
-                text.generate(SCREEN_CX, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
-                text.generate(SCREEN_CX, row_y[3], tod_names[options.time_override + 1], display);
-                place_cursor(SCREEN_CX, row_y[settings_sel]);
+                static constexpr int row_y[4] = { -30, -6, 18, 42 };
+                text.generate(68, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
+                text.generate(68, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
+                text.generate(68, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
+                text.generate(68, row_y[3], tod_names[options.time_override + 1], display);
+                place_cursor(68, row_y[settings_sel]);
             }
             else
             {
-                static constexpr int row_y[3] = { -20, 10, 40 };
-                text.generate(SCREEN_CX, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
-                text.generate(SCREEN_CX, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
-                text.generate(SCREEN_CX, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
-                place_cursor(SCREEN_CX, row_y[settings_sel]);
+                static constexpr int row_y[3] = { -22, 8, 38 };
+                text.generate(68, row_y[0], options.battle_3d    ? "ON" : "OFF", display);
+                text.generate(68, row_y[1], options.battle_tint  ? "ON" : "OFF", display);
+                text.generate(68, row_y[2], options.rim_lighting ? "ON" : "OFF", display);
+                place_cursor(68, row_y[settings_sel]);
             }
+            style_text_sprites(display);
         }
 
         void update_settings(bn::sprite_text_generator& text)
@@ -471,13 +540,13 @@ namespace phone
             app = APP_LOG;
             clear_screen();
 
-            log_lines.clear();                              // break every entry of changelog.h into short lines
+            log_lines.clear();
             for(int e = 0; e < changelog_count; ++e)
             {
                 TextLine wrapped[8];
                 const int n = wrap_text(changelog_entries[e], LOG_WIDTH, wrapped, 8);
                 for(int i = 0; i < n && !log_lines.full(); ++i) { log_lines.push_back(wrapped[i]); }
-                if(!log_lines.full())                       // an empty line between entries
+                if(!log_lines.full())
                 {
                     TextLine blank;
                     blank.text[0] = 0;
@@ -486,7 +555,9 @@ namespace phone
             }
 
             log_scroll = 0;
-            text.generate(SCREEN_CX, -56, "CHANGELOG", ui);
+            text.generate(SCREEN_CX, -60, "CHANGELOG", ui);
+            text.generate(SCREEN_CX,  64, "UP/DOWN: SCROLL   B: BACK", ui);
+            style_text_sprites(ui);
             refresh_log(text);
         }
 
@@ -505,13 +576,14 @@ namespace phone
                 const int index = log_scroll + i;
                 if(index < log_lines.size() && log_lines[index].text[0] != 0)
                 {
-                    text.generate(SCREEN_L + 6, -36 + i * 18, log_lines[index].text, display);
+                    text.generate(SCREEN_L + 4, -38 + i * 16, log_lines[index].text, display);
                 }
             }
             text.set_center_alignment();
 
-            if(log_scroll > 0)               { text.generate(SCREEN_R - 8, -36, "^", display); }
-            if(log_scroll < log_max_scroll()) { text.generate(SCREEN_R - 8, 48, "v", display); }
+            if(log_scroll > 0)                { text.generate(SCREEN_R - 4, -38, "^", display); }
+            if(log_scroll < log_max_scroll()) { text.generate(SCREEN_R - 4,  42, "v", display); }
+            style_text_sprites(display);
         }
 
         void update_log(bn::sprite_text_generator& text)
@@ -537,7 +609,7 @@ namespace phone
         void open_flappy(bn::sprite_text_generator& text)
         {
             app = APP_FLAPPY;
-            body.clear();                                   // the phone folds away: this game uses the whole screen
+            clear_wallpaper();
             clear_screen();
             clear_flappy();
 
@@ -547,20 +619,21 @@ namespace phone
                 {
                     bn::sprite_ptr s = bn::sprite_items::phone_fill.create_sprite(bn::fixed(-96 + c * 64), bn::fixed(-64 + r * 64));
                     s.set_bg_priority(0);
+                    s.set_z_order(10);
                     fill.push_back(s);
                 }
             }
 
-            // 6 pieces per pipe: pieces 0-2 go above the opening, 3-5 below. Piece 0 / 3 have the cap.
             for(int i = 0; i < FlappyBird::PIPES; ++i)
             {
                 for(int k = 0; k < 6; ++k)
                 {
-                    int frame = 0;                          // 0 = plain pipe, 1 = cap at the bottom, 2 = cap at the top
+                    int frame = 0;
                     if(k == 0) { frame = 1; }
                     if(k == 3) { frame = 2; }
                     bn::sprite_ptr s = bn::sprite_items::flappy_pipe.create_sprite(bn::fixed(0), bn::fixed(0), frame);
                     s.set_bg_priority(0);
+                    s.set_z_order(0);
                     s.set_visible(false);
                     pipes.push_back(s);
                 }
@@ -568,6 +641,7 @@ namespace phone
 
             bird_sprite = bn::sprite_items::flappy_bird.create_sprite(bn::fixed(FlappyBird::BIRD_X), bn::fixed(0), 0);
             bird_sprite->set_bg_priority(0);
+            bird_sprite->set_z_order(-1);
             bird_frame = 0;
 
             bird.reset(ticks + 1);
@@ -598,6 +672,7 @@ namespace phone
                 text.generate(0, 4, best_line, display);
                 text.generate(0, 30, "A: TRY AGAIN", display);
             }
+            style_text_sprites(display);
         }
 
         void update_flappy(bn::sprite_text_generator& text)
@@ -610,7 +685,6 @@ namespace phone
 
             bird.update(bn::keypad::a_pressed());
 
-            // pipes: place the 6 pieces of each one around its opening
             for(int i = 0; i < FlappyBird::PIPES; ++i)
             {
                 const int x = bird.pipe_x(i);
@@ -620,19 +694,18 @@ namespace phone
 
                 for(int k = 0; k < 3; ++k)
                 {
-                    const int top_y = gap_top - 16 - 32 * k;          // pieces going UP from the opening
+                    const int top_y = gap_top - 16 - 32 * k;
                     bn::sprite_ptr& up = pipes[i * 6 + k];
                     up.set_position(bn::fixed(x), bn::fixed(top_y));
                     up.set_visible(near_screen && top_y > -96);
 
-                    const int bottom_y = gap_bottom + 16 + 32 * k;    // pieces going DOWN from the opening
+                    const int bottom_y = gap_bottom + 16 + 32 * k;
                     bn::sprite_ptr& down = pipes[i * 6 + 3 + k];
                     down.set_position(bn::fixed(x), bn::fixed(bottom_y));
                     down.set_visible(near_screen && bottom_y < 96);
                 }
             }
 
-            // the bird flaps its wings while alive, and has its own picture when dead
             const int wanted = bird.state == FlappyBird::DEAD ? 2 : int((ticks / 6) % 2);
             if(wanted != bird_frame)
             {

@@ -30,7 +30,7 @@ namespace
             nullptr,
             nullptr, world::tiles_w, world::tiles_h,
             world_warps, sizeof(world_warps) / sizeof(world_warps[0]),
-            &game_track, &world_stage, &battle_track,
+            nullptr, &world_stage, &battle_track,
             ATM_CLOUDS,
             &world::tilemap,
             world::trees, world::tree_count,
@@ -41,7 +41,7 @@ namespace
             nullptr,
             world2::walkable, world2::tiles_w, world2::tiles_h,
             world2_warps, sizeof(world2_warps) / sizeof(world2_warps[0]),
-            &game_track, &world2_stage, &battle_track,
+            nullptr, &world2_stage, &battle_track,
             ATM_CLOUDS,
         },
         {
@@ -60,7 +60,7 @@ namespace
             &bn::regular_bg_items::demo_top,
             demo::walkable, demo::tiles_w, demo::tiles_h,
             world3_warps, sizeof(world3_warps) / sizeof(world3_warps[0]),
-            &game_track, &world3_stage, &battle_track,
+            nullptr, &world3_stage, &battle_track,
             ATM_CLOUDS,
         },
     };
@@ -136,6 +136,21 @@ namespace
         const MapDef& m = map_def(id);
         count = m.warp_count;
         return m.warps;
+    }
+
+    inline void play_overworld_music(MusicPlayer& music, int map_id, int tod)
+    {
+        const MapDef& m = map_def(map_id);
+        if(m.music == nullptr)
+        {
+            if(tod == phone::TOD_DUSK)       { music.play_xm(bn::music_items::overworld_dusk); }
+            else if(tod == phone::TOD_NIGHT) { music.play_xm(bn::music_items::overworld_night); }
+            else                             { music.play_xm(bn::music_items::overworld_day); }
+        }
+        else
+        {
+            music.play(*m.music);
+        }
     }
 }
 

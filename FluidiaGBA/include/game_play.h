@@ -44,7 +44,7 @@ namespace
         // int chunk = 0;
         // bn::sound_handle music = gameMusic_chunk(chunk).play();
         MusicPlayer music;
-        music.play(map_music(current_map));
+        play_overworld_music(music, current_map, clock.time_of_day());
         // bn::sprite_ptr player = bn::sprite_items::player.create_sprite(0, -40);
         // bn::fixed vy = 0;
         // const bn::fixed gravity = 0.15;
@@ -55,8 +55,7 @@ namespace
         int timer = 0;
         int shown = first_frame(dir, false);
         bn::sprite_ptr waffle = bn::sprite_items::waffle.create_sprite(0, 0, shown);
-        bn::sprite_palette_ptr waffle_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
-        waffle.set_palette(waffle_pal);
+        bn::sprite_palette_ptr waffle_pal = waffle.palette();
         waffle.set_bg_priority(1); // frontshot the tree (between the ground and the roofs)
         bool paused = true;
 
@@ -92,10 +91,8 @@ namespace
         bn::vector<bn::sprite_ptr, 8> debug_text_sprites;
         DebugHud debug_hud;                   // RAM / stack / sprite counters, drawn while debug_mode is on
         net::LinkSession net_session;
-        bn::sprite_ptr remote_waffle = bn::sprite_items::waffle.create_sprite(0, 0, first_frame(DOWN, false));
+        bn::optional<bn::sprite_ptr> remote_waffle;
         bn::optional<bn::sprite_palette_ptr> remote_pal;
-        remote_waffle.set_bg_priority(1);
-        remote_waffle.set_visible(false);
         bn::fixed remote_draw_x = 0;
         bn::fixed remote_draw_y = 0;
         int remote_step = 0;
@@ -211,7 +208,7 @@ namespace
                     if(debug_mode) { text.set_right_alignment(); text.generate(112, -70, "DEBUG", debug_text_sprites); text.set_center_alignment(); }
                     music.stop();
                     bn::sound::stop_all();                  // don't rely on the handle after a busy battle
-                    music.play(map_music(current_map));
+                    play_overworld_music(music, current_map, current_tod());
                     battle_ui.release_blocks(blocks);                   // take the blocks back and slide them away, like after a warp
                     trans_phase = 2;
                     trans_dir = RIGHT;
@@ -221,6 +218,26 @@ namespace
             else if(phone_ui.active())
             {
                 phone_ui.update(text);
+                if(!phone_ui.active())
+                {
+                    music.update();
+                    bn::core::update();
+                    ow_fx.setup(current_map);
+                    ow_fx.snap_camera(x, y, map_width(current_map), map_height(current_map));
+                    ow_map.load(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                    ow_trees.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
+                    ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer(), ow_anim_tick);
+                    waffle.set_visible(true);
+                    spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
+                    text.set_center_alignment();
+                    text.generate(-65, 70, map_name(current_map), text_sprites);
+                    if(debug_mode)
+                    {
+                        text.set_right_alignment();
+                        text.generate(112, -70, "DEBUG", debug_text_sprites);
+                        text.set_center_alignment();
+                    }
+                }
             }
             else if(!paused && trans_phase == 0 && !talk.active() &&
                     bn::keypad::select_held() && bn::keypad::l_held() && bn::keypad::r_held() &&
@@ -238,6 +255,22 @@ namespace
             }
             else if(bn::keypad::l_pressed() && !bn::keypad::select_held() && !bn::keypad::r_held() && !paused && trans_phase == 0 && !talk.active())
             {
+                ow_map.unload();
+                ow_trees.clear();
+                ow_objects.clear();
+                waffle.set_visible(false);
+                remote_waffle.reset();
+                ow_fx.clear();
+                ow_lighting.clear();
+                park_npcs(npcs);
+                text_sprites.clear();
+                debug_text_sprites.clear();
+                debug_hud.hide();
+                conn_text_sprites.clear();
+                conn_banner_timer = 0;
+                waffle_pal.set_fade(bn::color(0, 0, 0), 0);
+                music.update();
+                bn::core::update();
                 phone_ui.open(text, debug_mode, &clock);
             }
             
@@ -470,10 +503,12 @@ namespace
                     }
                     else if(target && npc_dist <= obj_dist)
                     {
-                        start_conversation(talk, *target, x.integer(), y.integer(), text);
+                        ow_lighting.clear_rim();
+                        start_conversation(talk, *target, x.integer(), y.integer(), text, map_night_affected(current_map) && current_tod() == phone::TOD_NIGHT);
                     }
                     else if(obj_target)
                     {
+                        ow_lighting.clear_rim();
                         start_object_conversation(talk, *obj_target, text);
                     }
                 }
@@ -521,7 +556,7 @@ namespace
                         ow_trees.clear();
                         ow_objects.clear();
                         waffle.set_visible(false);
-                        remote_waffle.set_visible(false);
+                        remote_waffle.reset();
                         ow_lighting.clear();
                         ow_fx.clear();
                         park_npcs(npcs);
@@ -636,7 +671,7 @@ namespace
                         debug_text_sprites.clear();
                         debug_hud.hide();
                         music.play(battle_music(current_map));
-                        remote_waffle.set_visible(false);
+                        remote_waffle.reset();
                         conn_text_sprites.clear();
                         conn_banner_timer = 0;
                         int cpu_skill = foe.fight->stats.ai_skill;
@@ -718,7 +753,7 @@ namespace
                         ow_objects.update(current_map, ow_fx.cam_x.integer(), ow_fx.cam_y.integer());
                         end_conversation(talk);
                         spawn_npcs(npcs, current_map, x.integer(), y.integer(), player_level);
-                        music.play(map_music(current_map));
+                        play_overworld_music(music, current_map, current_tod());
 
                         text_sprites.clear();                         // update the name in the corner
                         text.generate(-65,70, map_name(current_map), text_sprites);
@@ -793,18 +828,29 @@ namespace
                         }
                     }
                     else { remote_step = 0; remote_anim_timer = 0; }
+                    if(!remote_waffle)
+                    {
+                        remote_waffle = bn::sprite_items::waffle.create_sprite(0, 0, remote_shown);
+                        remote_waffle->set_bg_priority(1);
+                        if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 64)
+                        {
+                            remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
+                            remote_pal->set_fade(bn::color(6, 18, 31), 0.35);
+                        }
+                        if(remote_pal) { remote_waffle->set_palette(*remote_pal); }
+                    }
                     const int rwanted = first_frame(net_session.remote_dir, net_session.remote_running) + walk_cycle[remote_step];
                     if(rwanted != remote_shown)
                     {
                         remote_shown = rwanted;
-                        remote_waffle.set_tiles(bn::sprite_items::waffle.tiles_item(), rwanted);
+                        remote_waffle->set_tiles(bn::sprite_items::waffle.tiles_item(), rwanted);
                     }
-                    remote_waffle.set_visible(true);
-                    remote_waffle.set_position(remote_draw_x - icx, remote_draw_y - icy);
-                    remote_waffle.set_bg_priority(remote_prio);
-                    remote_waffle.set_z_order(-(remote_draw_y.integer() + feet));
+                    remote_waffle->set_visible(true);
+                    remote_waffle->set_position(remote_draw_x - icx, remote_draw_y - icy);
+                    remote_waffle->set_bg_priority(remote_prio);
+                    remote_waffle->set_z_order(-(remote_draw_y.integer() + feet));
                 }
-                else { remote_waffle.set_visible(false); }
+                else { remote_waffle.reset(); }
                 }
             }
 
@@ -830,11 +876,11 @@ namespace
 
                 if(net_session.just_connected)
                 {
-                    if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 32)
+                    if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 64)
                     {
                         remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
                         remote_pal->set_fade(bn::color(6, 18, 31), 0.35);
-                        remote_waffle.set_palette(*remote_pal);
+                        if(remote_waffle) { remote_waffle->set_palette(*remote_pal); }
                     }
                     sfx(12);
                     conn_text_sprites.clear();
@@ -845,7 +891,7 @@ namespace
                 }
                 if(conn_banner_timer > 0 && --conn_banner_timer == 0) { conn_text_sprites.clear(); }
             }
-            if(!battle_ui.active())
+            if(!battle_ui.active() && !phone_ui.active())
             {
                 if(!paused)
                 {
@@ -861,11 +907,16 @@ namespace
                 const int p_prio = map_bg_priority(current_map, x.integer(), y.integer() + feet, player_level);
                 const int p_z = -(y.integer() + feet);
                 const int tod = current_tod();
-                const bool rim_on = phone_ui.settings().rim_lighting;
+                play_overworld_music(music, current_map, tod);
+                const bool rim_on = phone_ui.settings().rim_lighting && !talk.active();
                 ow_fx.set_night(map_night_affected(current_map) && tod == phone::TOD_NIGHT);
                 ow_lighting.update(current_map, tod, rim_on, ow_anim_tick, icx, icy,
                                    x.integer(), y.integer(), player_level, shown, p_prio, p_z,
                                    waffle_pal, npcs, ow_trees, ow_objects);
+            }
+            else if(phone_ui.active() && !paused)
+            {
+                clock.update();
             }
             debug_hud.update(text, debug_mode && !phone_ui.active() && !talk.active());
             music.update();

@@ -27,7 +27,7 @@ namespace phone
     // TEXT WRAPPING (used by the changelog)
     // ============================================================================================
 
-    struct TextLine { char text[16]; };      // one line of at most 15 characters
+    struct TextLine { char text[32]; };      // one line of at most 31 characters
 
     // Splits s into lines of at most `width` characters (width must be 15 or less), breaking at spaces.
     // Writes them to out and returns how many lines it made (never more than max_lines).

@@ -1,4 +1,4 @@
-#define GAME_VER "0.6.1a"
+#define GAME_VER "0.6.2a"
 #include "bn_core.h"
 #include "bn_color.h"
 #include "bn_bg_palettes.h"
@@ -25,6 +25,9 @@
 #include "bn_sound_item.h"
 #include "bn_sound_handle.h"
 #include "bn_sound.h"
+#include "bn_music.h"
+#include "bn_music_item.h"
+#include "bn_music_items.h"
 
 //characters
 #include "bn_sprite_items_waffle.h"
@@ -33,6 +36,7 @@
 #include "bn_sprite_items_harue.h"
 #include "bn_sprite_items_harueslice_sword.h"
 #include "bn_sprite_items_dain.h"
+#include "bn_sprite_items_rodgey.h"
 
 #include "bn_blending.h"
 #include "bn_sprite_items_ow_shadow.h"

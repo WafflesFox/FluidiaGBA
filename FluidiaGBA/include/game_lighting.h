@@ -280,13 +280,18 @@ namespace
         static constexpr int MAX_GLOWS = 6;
         static constexpr int MAX_NPC_RIMS = 2;
 
-        void clear()
+        void clear_rim()
         {
             _waffle_layer.clear();
             for(CharacterLightLayer& r : _npc_layers) { r.clear(); }
-            for(bn::optional<bn::sprite_ptr>& g : _glows) { g.reset(); }
             _waffle_lit_pal.reset();
             _rim_pal.reset();
+        }
+
+        void clear()
+        {
+            clear_rim();
+            for(bn::optional<bn::sprite_ptr>& g : _glows) { g.reset(); }
             _glow_pal.reset();
             _glow_mat.reset();
             bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
@@ -312,8 +317,7 @@ namespace
                 {
                     if(npcs[i].pal) { npcs[i].pal->set_fade(bn::color(0, 0, 0), 0); }
                 }
-                _waffle_layer.clear();
-                for(CharacterLightLayer& r : _npc_layers) { r.clear(); }
+                clear_rim();
                 for(bn::optional<bn::sprite_ptr>& g : _glows) { g.reset(); }
                 _glow_pal.reset();
                 return;
@@ -335,20 +339,19 @@ namespace
 
             if(rim_on)
             {
-                if(!_rim_pal && bn::sprite_palettes::available_colors_count() >= 64)
+                if(!_rim_pal && bn::sprite_palettes::available_colors_count() >= 80)
                 {
                     _rim_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::ow_light_glow.palette_item());
                     _rim_pal->set_color(1, bn::color(31, 30, 10));
                 }
-                if(!_waffle_lit_pal && bn::sprite_palettes::available_colors_count() >= 64)
+                if(!_waffle_lit_pal && bn::sprite_palettes::available_colors_count() >= 80)
                 {
                     _waffle_lit_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
                 }
             }
             else
             {
-                _waffle_layer.clear();
-                for(CharacterLightLayer& r : _npc_layers) { r.clear(); }
+                clear_rim();
             }
 
             int g_used = 0;

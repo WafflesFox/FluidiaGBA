@@ -9,7 +9,7 @@ namespace
         int map;
         int x, y;
         int level;
-        const DialogueNode* nodes;
+        DialogueScript nodes;
         int start_node = 0;
         const bn::sprite_item* sprite_item = nullptr;
         int sprite_frame = 0;
@@ -175,7 +175,7 @@ namespace
                 {
                     if(k == 1)
                     {
-                        if(bn::sprite_palettes::available_colors_count() >= 16)
+                        if(bn::sprite_palettes::available_colors_count() >= 64)
                         {
                             _pals[1] = bn::sprite_palette_ptr::create_new(items[1]->palette_item());
                             for(Slot& s : _slots)
