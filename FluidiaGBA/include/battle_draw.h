@@ -102,7 +102,7 @@
                         _block_is_stove[k] = b.is_stove;
                         if(b.is_stove)
                         {
-                            const int owner_def = (b.owner >= 3 && _fight.f[b.owner].clone_of >= 0) ? _fight.f[b.owner].clone_of : b.owner;
+                            const int owner_def = (b.owner >= 4 && _fight.f[b.owner].clone_of >= 0) ? _fight.f[b.owner].clone_of : b.owner;
                             _block_sprites[k] = fighter_def(owner_def)->sprite->create_sprite(0, 0, dain_stove);
                         }
                         else
@@ -119,7 +119,7 @@
                 else { _block_sprites[k].reset(); }
             }
 
-            for(int i = 3; i < MAX_FIGHTERS; ++i)
+            for(int i = 4; i < MAX_FIGHTERS; ++i)
             {
                 const Fighter& cf = _fight.f[i];
                 if(cf.active && cf.state != ST_KO)
@@ -200,6 +200,81 @@
             {
                 _freeze_aura[0].reset();
                 _freeze_aura[1].reset();
+            }
+
+            for(int k = 0; k < MAX_FIGHTERS; ++k)
+            {
+                const KatanaDrop& kd = _fight.katanas[k];
+                if(kd.active && !_ko_overlay_hidden)
+                {
+                    if(kd.stuck_on >= 0 && _fight.f[kd.stuck_on].active)
+                    {
+                        if(_katana_mats[k])
+                        {
+                            _katana_sprites[k].reset();
+                            _katana_mats[k].reset();
+                        }
+                        const int stuck_fr = bn::sprite_items::katana.tiles_item().graphics_count() - 1;
+                        if(!_katana_sprites[k])
+                        {
+                            _katana_sprites[k] = bn::sprite_items::katana.create_sprite(0, 0, stuck_fr);
+                            _katana_sprites[k]->set_bg_priority(0);
+                        }
+                        _katana_sprites[k]->set_tiles(bn::sprite_items::katana.tiles_item(), stuck_fr);
+                        const Fighter& v = _fight.f[kd.stuck_on];
+                        const int vz = _views[kd.stuck_on] ? _views[kd.stuck_on]->sprite.z_order() : 0;
+                        _katana_sprites[k]->set_z_order(vz - 1);
+                        _katana_sprites[k]->set_position(bn::fixed(v.x16 / FP) - cam, (v.y16 / FP) + kd.rel_y - 80);
+                        _katana_sprites[k]->set_horizontal_flip(kd.facing < 0);
+                    }
+                    else
+                    {
+                        const int stuck_fr = bn::sprite_items::katana.tiles_item().graphics_count() - 1;
+                        const int fr = kd.falling ? rodgey_sword_stab[5] : stuck_fr;
+                        if(kd.falling)
+                        {
+                            if(_katana_mats[k])
+                            {
+                                _katana_sprites[k].reset();
+                                _katana_mats[k].reset();
+                            }
+                            if(!_katana_sprites[k])
+                            {
+                                _katana_sprites[k] = bn::sprite_items::katana.create_sprite(0, 0, fr);
+                                _katana_sprites[k]->set_bg_priority(0);
+                                _katana_sprites[k]->set_z_order(1);
+                            }
+                            _katana_sprites[k]->set_tiles(bn::sprite_items::katana.tiles_item(), fr);
+                            _katana_sprites[k]->set_horizontal_flip(kd.facing < 0);
+                            _katana_sprites[k]->set_position(bn::fixed(kd.x16 / FP) - cam, (kd.y16 / FP) - 6 - 80);
+                        }
+                        else
+                        {
+                            if(!_katana_sprites[k])
+                            {
+                                _katana_sprites[k] = bn::sprite_items::katana.create_sprite(0, 0, fr);
+                                _katana_sprites[k]->set_bg_priority(0);
+                                _katana_sprites[k]->set_z_order(1);
+                            }
+                            _katana_sprites[k]->set_tiles(bn::sprite_items::katana.tiles_item(), fr);
+                            if(!_katana_mats[k])
+                            {
+                                _katana_mats[k] = bn::sprite_affine_mat_ptr::create();
+                                _katana_sprites[k]->set_affine_mat(*_katana_mats[k]);
+                                _katana_sprites[k]->set_double_size_mode(bn::sprite_double_size_mode::ENABLED);
+                            }
+                            _katana_mats[k]->set_rotation_angle(270);
+                            _katana_mats[k]->set_horizontal_flip(false);
+                            _katana_mats[k]->set_vertical_flip(kd.facing < 0);
+                            _katana_sprites[k]->set_position(bn::fixed(kd.x16 / FP) - cam, (kd.y16 / FP) + 11 - 80);
+                        }
+                    }
+                }
+                else
+                {
+                    _katana_sprites[k].reset();
+                    _katana_mats[k].reset();
+                }
             }
 
             for(int k = 0; k < MAX_PROJECTILES; ++k)

@@ -72,7 +72,17 @@
                     }
                     Input in[MAX_FIGHTERS] = {};
                     bool stepped = true;               // false on a frame where the sim did not advance (waiting for the peer)
-                    if(_net)
+                    if(_fs_hit_slow > 0)
+                    {
+                        if(_net) { pump_net(); }
+                        if(_fs_hit_slow % FS_HIT_SLOW_RATE == 0)
+                        {
+                            _fight.fs_hit_slow = true;
+                            _fight.step(in);
+                        }
+                        else { stepped = false; }
+                    }
+                    else if(_net)
                     {
                         net::Lockstep& ls = _net->ls;
                         ls.schedule(read_player_held());
@@ -114,15 +124,6 @@
                             show_banner(text, "DESYNC");
                             _banner_timer = 240;
                         }
-                    }
-                    else if(_fs_hit_slow > 0)
-                    {
-                        if(_fs_hit_slow % FS_HIT_SLOW_RATE == 0)
-                        {
-                            _fight.fs_hit_slow = true;
-                            _fight.step(in);
-                        }
-                        else { stepped = false; }
                     }
                     else
                     {
@@ -175,9 +176,9 @@
                         else
                         {
                             bool any_smash_ready = false;
-                            for(int i = 0; i < _fight.count; ++i)
+                            for(int i = 0; i < 4; ++i)
                             {
-                                if(_fight.f[i].stats->final_smash_move != nullptr && _fight.f[i].smash >= SMASH_MAX && _fight.f[i].state != ST_KO)
+                                if(_fight.f[i].active && _fight.f[i].stats->final_smash_move != nullptr && _fight.f[i].smash >= SMASH_MAX && _fight.f[i].state != ST_KO)
                                 {
                                     any_smash_ready = true;
                                 }
@@ -216,7 +217,7 @@
                             _fs_victim = _fight.pending_final_smash_victim >= 0 ? _fight.pending_final_smash_victim : _fight.foe_of(_fs_attacker);
                             _fs_id = _fight.pending_final_smash_id;
                         }
-                        _fs_hit_slow = _net ? 1 : FS_HIT_SLOW_FRAMES;
+                        _fs_hit_slow = FS_HIT_SLOW_FRAMES;
                         if(_fight.team_of(_fs_attacker) != _fight.team_of(_fs_victim))      // (hitting a teammate is not an attack)
                         {
                             events &= ~(EV_HIT | EV_SMASH | EV_ELECTRIC_S | EV_ELECTRIC_M | EV_ELECTRIC_H);   // the Final Smash hit has its own sound

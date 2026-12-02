@@ -63,6 +63,7 @@
 #include "bn_sprite_items_harueslice_sword.h"
 #include "bn_sprite_items_fryingpant.h"
 #include "bn_sprite_items_dain_props.h"
+#include "bn_sprite_items_katana.h"
 #include "bn_sprite_items_sonic_slash.h"
 #include "bn_sprite_items_blue_slash.h"
 #include "bn_regular_bg_items_blue_dim_bg.h"
@@ -118,18 +119,45 @@ namespace battle
 
         // +1 = the player won, -1 = the player lost (read it after active() turns false)
         int result() const { return _result; }
+        bool in_result() const { return _phase == PH_RESULT || _phase == PH_CLOSING; }
+
+        // 0 = normal, 1 = winning (enemy < 30% HP), 2 = losing (player < 30% HP)
+        int music_mood() const
+        {
+            const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
+            const int enemy_idx = _fight.non_clone_foe_of(me_idx);
+            const Fighter& me = _fight.f[me_idx];
+            const Fighter& foe = _fight.f[enemy_idx];
+
+            bool losing = false;
+            if(me.active && me.hp > 0)
+            {
+                losing = (me.hp * 100) < (me.stats->max_hp * 30);
+            }
+            else if(!_net && _fight.f[2].active && !_fight.f[2].is_clone && _fight.f[2].hp > 0)
+            {
+                const Fighter& mate = _fight.f[2];
+                losing = (mate.hp * 100) < (mate.stats->max_hp * 30);
+            }
+
+            if(losing) { return 2; }
+            if(foe.active && foe.hp > 0 && (foe.hp * 100) < (foe.stats->max_hp * 30)) { return 1; }
+            return 0;
+        }
         void set_cpu_skill(int skill) { _fight.debug_ai_skill = skill; }
         void set_options(bool use_3d, bool use_tint, int tod = 0) { _use_3d = use_3d; _use_tint = use_tint; _tod = tod; }
         void start(const FighterDef& player, const FighterDef& enemy, const StageDef& stage,
                    bn::ivector<bn::sprite_ptr>& covering_blocks, bn::sprite_text_generator& text, unsigned seed,
                    const FighterDef* partner = nullptr, const Buff& buff = Buff(),
-                   const bn::sprite_item* bystander = nullptr, bool debug_mode = false, net::LinkSession* net_session = nullptr, int net_local_idx = -1, const FighterDef* waffle_ref = nullptr)
+                   const bn::sprite_item* bystander = nullptr, bool debug_mode = false, net::LinkSession* net_session = nullptr, int net_local_idx = -1, const FighterDef* waffle_ref = nullptr,
+                   const FighterDef* enemy_partner = nullptr)
         {
             (void)text;
             _stage = &stage;
             _player = &player;
             _enemy = &enemy;
             _partner = partner;
+            _enemy_partner = enemy_partner;
             _bystander_item = bystander;
             _waffle_def = waffle_ref ? waffle_ref : &player;
             _net = net_session;
@@ -139,7 +167,8 @@ namespace battle
             _by_rng = (seed * 2246822519u) | 1u;
             _player_stats = with_buff(player.stats, buff);         // (kept in this object: the fight only points at it)
             _enemy_stats = enemy.stats;
-            if(partner && !_net) { _enemy_stats.max_hp *= 2; }     // 2v1 fairness: challenged NPC gets 2x HP
+            if(enemy_partner) { _enemy_partner_stats = enemy_partner->stats; }
+            if(partner && !enemy_partner && !_net) { _enemy_stats.max_hp *= 2; }     // 2v1 fairness: challenged NPC gets 2x HP
             _result = 0;
             events = 0;
             _fs_hit_slow = 0;
@@ -149,7 +178,7 @@ namespace battle
             _wipe = 0;
             move_blocks();
 
-            _fight.start(stage.geom, _player_stats, _enemy_stats, seed, partner ? &partner->stats : nullptr);
+            _fight.start(stage.geom, _player_stats, _enemy_stats, seed, partner ? &partner->stats : nullptr, enemy_partner ? &_enemy_partner_stats : nullptr);
             _fight.waffle_ref_stats = _waffle_def ? &_waffle_def->stats : nullptr;
             _fight.net_client = false;      // lockstep: every console simulates everything, identically
             _fight.defer_combo = (_net == nullptr);     // offline fights only
@@ -184,14 +213,18 @@ namespace battle
             static constexpr FinalSmashDef umb_cart    = { 56, fp(8.0), fp(-6.0), 48, 0, 0, 0 };
                         static constexpr FinalSmashDef waffle_meal = { 0,  0,       0,        0,  MEAL_HEAL, MEAL_DEF_BONUS, MEAL_DEF_FRAMES };
             static constexpr FinalSmashDef har_slice   = { 65, fp(9.0), fp(-6.5), 50, 0, 0, 0 };
-            static constexpr FinalSmashDef dain_fs     = { 62, fp(8.8), fp(-6.2), 48, 0, 0, 0 };
+            static constexpr FinalSmashDef dain_fs       = { 62, fp(8.8), fp(-6.2), 48, 0, 0, 0 };
+            static constexpr FinalSmashDef rodgey_katana = { 62, fp(9.0), fp(-6.2), 50, 0, 0, 0 };
+            static constexpr FinalSmashDef rodgey_fight  = { 60, fp(8.8), fp(-6.0), 48, 0, 0, 0 };
             switch(id)
             {
-                case FS_HARUE_SLICE:  return har_slice;
-                case FS_FILIP_DROP:   return filip_drop;
-                case FS_UMB_MINECART: return umb_cart;
-                case FS_WAFFLE_MEAL:  return waffle_meal;
+                case FS_HARUE_SLICE:     return har_slice;
+                case FS_FILIP_DROP:      return filip_drop;
+                case FS_UMB_MINECART:    return umb_cart;
+                case FS_WAFFLE_MEAL:     return waffle_meal;
                 case FS_DAIN_CLONE_BEAT: return dain_fs;
+                case FS_RODGEY_KATANA:   return rodgey_katana;
+                case FS_RODGEY_FIGHT:    return rodgey_fight;
                 default: return waffle_fire;
             }
         }
@@ -239,6 +272,8 @@ namespace battle
 
         #include "battle_fs_dain.h"
 
+        #include "battle_fs_rodgey.h"
+
         #include "battle_draw.h"
 
         #include "battle_draw_fighter.h"
@@ -258,9 +293,11 @@ namespace battle
         const FighterDef* _player = nullptr;
         const FighterDef* _enemy = nullptr;
         const FighterDef* _partner = nullptr;
+        const FighterDef* _enemy_partner = nullptr;
         const FighterDef* _waffle_def = nullptr;
         FighterStats _player_stats = {};                // the player's stats WITH the buff on top
         FighterStats _enemy_stats = {};                 // enemy's stats (doubled HP in 2v1 battles)
+        FighterStats _enemy_partner_stats = {};
         Fight _fight;
 
         bn::optional<bn::regular_bg_ptr> _bgs[3];
@@ -328,6 +365,8 @@ namespace battle
         bool _block_is_stove[MAX_BLOCKS] = {};
         bn::optional<bn::sprite_ptr> _fs_cart;
         bn::optional<bn::sprite_affine_mat_ptr> _fs_cart_mat;
+        bn::optional<bn::sprite_ptr> _katana_sprites[MAX_FIGHTERS];
+        bn::optional<bn::sprite_affine_mat_ptr> _katana_mats[MAX_FIGHTERS];
         bn::optional<bn::sprite_ptr> _freeze_aura[2];
         net::LinkSession* _net = nullptr;
         int _local_idx = 0;

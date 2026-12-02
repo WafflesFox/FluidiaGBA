@@ -88,6 +88,7 @@
                 _views[1] = FighterView(*_enemy, true, _enemy->name, text, false, _use_tint ? 1 : 0);
             }
             if(_partner) { _views[2] = FighterView(*_partner, false, _partner->name, text, true, _use_tint ? 2 : 0); }
+            if(_enemy_partner) { _views[3] = FighterView(*_enemy_partner, true, _enemy_partner->name, text, true, _use_tint ? 1 : 0); }
             if(_ko_overlay_hidden) { return; }
 
             for(int k = 0; k < MAX_PROJECTILES; ++k) { _label[k].clear(); _label_id[k] = -1; }
@@ -219,6 +220,7 @@
             for(bn::optional<bn::sprite_ptr>& sp : _table_sprites) { if(sp) { sp->set_visible(!hidden); } }
             for(bn::optional<bn::sprite_ptr>& sp : _block_sprites) { if(sp) { sp->set_visible(!hidden); } }
             for(bn::optional<bn::sprite_ptr>& sp : _freeze_aura)  { if(sp) { sp->set_visible(!hidden); } }
+            for(bn::optional<bn::sprite_ptr>& sp : _katana_sprites) { if(sp) { sp->set_visible(!hidden); } }
             if(hidden)
             {
                 for(int k = 0; k < MAX_PROJECTILES; ++k)
@@ -243,6 +245,7 @@
             for(bn::optional<bn::sprite_ptr>& sp : _table_sprites) { sp.reset(); }
             for(bn::optional<bn::sprite_ptr>& sp : _block_sprites) { sp.reset(); }
             for(bn::optional<bn::sprite_ptr>& sp : _freeze_aura)  { sp.reset(); }
+            for(int k = 0; k < MAX_FIGHTERS; ++k) { _katana_sprites[k].reset(); _katana_mats[k].reset(); }
             _bystander.reset();
             for(int k = 0; k < MAX_PROJECTILES; ++k) { _label[k].clear(); _label_id[k] = -1; }
             for(int k = 0; k < MAX_PROJECTILES; ++k) { _proj_id[k] = -1; }
@@ -260,6 +263,7 @@
         {
             if(idx == 1) { return _enemy; }
             if(idx == 2 && _partner) { return _partner; }
+            if(idx == 3 && _enemy_partner) { return _enemy_partner; }
             return _player;
         }
 

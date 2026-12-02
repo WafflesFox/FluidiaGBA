@@ -9,7 +9,7 @@
         void build_waffle_meal_fs(bn::sprite_text_generator& text)
         {
             const FighterDef* atk_def = fighter_def(_fs_attacker);
-            const int vic_def_idx = (_fs_victim >= 3 && _fight.f[_fs_victim].clone_of >= 0) ? _fight.f[_fs_victim].clone_of : _fs_victim;
+            const int vic_def_idx = (_fs_victim >= 4 && _fight.f[_fs_victim].clone_of >= 0) ? _fight.f[_fs_victim].clone_of : _fs_victim;
             const FighterDef* vic_def = fighter_def(vic_def_idx);
 
             _fs_bg = bn::regular_bg_items::kitchen_fs_bg.create_bg(0, 0);
@@ -28,7 +28,7 @@
             _fs_vic_mat = bn::sprite_affine_mat_ptr::create();
             _fs_vic_mat->set_scale(1.5);
             _fs_vic_pal = bn::sprite_palette_ptr::create_new(vic_def->sprite->palette_item());
-            if(_fs_victim >= 3) { _fs_vic_pal->set_fade(bn::color(4, 22, 31), 0.55); }
+            if(_fs_victim >= 4) { _fs_vic_pal->set_fade(bn::color(4, 22, 31), 0.55); }
             else if(_fs_victim == 2) { _fs_vic_pal->set_fade(bn::color(6, 12, 31), 0.35); }
 
             _fs_vic = vic_def->sprite->create_sprite(76, 18, sheet_frame(DIR_LEFT, false));
@@ -69,7 +69,7 @@
         {
             (void)text;
             const FighterDef* atk_def = fighter_def(_fs_attacker);
-            const int vic_def_idx = (_fs_victim >= 3 && _fight.f[_fs_victim].clone_of >= 0) ? _fight.f[_fs_victim].clone_of : _fs_victim;
+            const int vic_def_idx = (_fs_victim >= 4 && _fight.f[_fs_victim].clone_of >= 0) ? _fight.f[_fs_victim].clone_of : _fs_victim;
             const FighterDef* vic_def = fighter_def(vic_def_idx);
             const int t = _fs_timer++;
 

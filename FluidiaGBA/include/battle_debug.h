@@ -5,26 +5,43 @@
 // this file INSIDE the class body. Do not include it anywhere else.
 // ================================================================================================
 
+        const MoveSet* debug_active_moveset(const Fighter& df) const
+        {
+            const FighterStats& s = *df.stats;
+            return (df.no_katana && s.alt_moves) ? s.alt_moves : s.moves;
+        }
+
+        const Move* debug_active_fs(const Fighter& df) const
+        {
+            const FighterStats& s = *df.stats;
+            return (df.no_katana && s.alt_final_smash_move) ? s.alt_final_smash_move : s.final_smash_move;
+        }
+
         const char* debug_slot_name(int slot) const
         {
-            const FighterStats& s = *_fight.f[_fight.debug_ai_target].stats;
-            if(slot == SLOT_COUNT)     { return s.final_smash_move ? s.final_smash_move->name : "NONE"; }
+            const Fighter& df = _fight.f[_fight.debug_ai_target];
+            const MoveSet* ms = debug_active_moveset(df);
+            const Move* fs = debug_active_fs(df);
+            if(slot == SLOT_COUNT)     { return fs ? fs->name : "NONE"; }
             if(slot == SLOT_COUNT + 1) { return "Place Block"; }
             if(slot == SLOT_COUNT + 2) { return "Craft Weapon"; }
-            if(s.moves && s.moves->slot[slot]) { return s.moves->slot[slot]->name; }
+            if(ms && ms->slot[slot])   { return ms->slot[slot]->name; }
             return "NONE";
         }
 
         bool debug_slot_valid(const FighterStats& s, int slot) const
         {
-            if(slot == SLOT_COUNT)     { return s.final_smash_move != nullptr; }
+            const Fighter& df = _fight.f[_fight.debug_ai_target];
+            const MoveSet* ms = debug_active_moveset(df);
+            const Move* fs = debug_active_fs(df);
+            if(slot == SLOT_COUNT)     { return fs != nullptr; }
             if(slot == SLOT_COUNT + 1) { return s.spawns_crafting_table; }
             if(slot == SLOT_COUNT + 2) { return s.spawns_crafting_table; }
-            if(!has_move(s, slot))     { return false; }
-            const Move* m = s.moves->slot[slot];
+            if(!ms || !ms->slot[slot]) { return false; }
+            const Move* m = ms->slot[slot];
             for(int prev = 0; prev < slot; ++prev)
             {
-                if(s.moves->slot[prev] == m) { return false; }
+                if(ms->slot[prev] == m) { return false; }
             }
             return true;
         }
@@ -141,7 +158,11 @@
             }
             else if(_dbg_cursor == 2 && (lr != 0 || ap))
             {
-                _fight.debug_ai_target = 1 - _fight.debug_ai_target;
+                for(int k = 0; k < 4; ++k)
+                {
+                    _fight.debug_ai_target = (_fight.debug_ai_target + (lr != 0 ? lr : 1) + 4) % 4;
+                    if(_fight.f[_fight.debug_ai_target].active) { break; }
+                }
                 _fight.debug_cd = 0;
                 if(!debug_slot_valid(*_fight.f[_fight.debug_ai_target].stats, _fight.debug_force_slot))
                 {

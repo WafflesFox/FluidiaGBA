@@ -47,7 +47,7 @@ namespace
         // if the music chunk finishes, another will play (wow)
         // int chunk = 0;
         // bn::sound_handle music = music_chunk(chunk).play();
-        MusicPlayer music; music.play(title_track);
+        MusicPlayer music; music.play_xm(bn::music_items::title_screen);
 
         while(!bn::keypad::start_pressed())
         {

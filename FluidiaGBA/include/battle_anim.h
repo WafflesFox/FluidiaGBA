@@ -12,6 +12,7 @@
 #include "bn_sprite_items_sonic_slash.h"
 #include "bn_sprite_items_explosion.h"
 #include "bn_sprite_items_dain_props.h"
+#include "bn_sprite_items_katana.h"
 #include "battle_logic.h"
 
 namespace battle
@@ -60,6 +61,19 @@ namespace battle
     constexpr int dain_stove = 36;
     constexpr int dain_cook = 37;
     constexpr int dain_cook_offset = 1;
+
+    constexpr int rodgey_punch[5] = {30,31,32,33,34};
+    constexpr int rodgey_punch_offset = 5;
+    constexpr int rodgey_lefty_punch[3]={40,41,42};
+    constexpr int rodgey_lefty_punch_offset = 3;
+    constexpr int rodgey_swing[3] = {46,47,48};
+    constexpr int rodgey_swing_offset = 3;
+    constexpr int rodgey_fly_kick = 52;
+    constexpr int rodgey_fly_kick_offset = 2;
+    constexpr int rodgey_land = 53;
+    constexpr int rodgey_land_offset = 2;
+    constexpr int rodgey_sword_stab[6] = {0,1,2,3,4,5};
+    constexpr int rodgey_sword_swing[4] = {6,7,8,9};
 
     constexpr int SPRITE_FEET = 12;                  // from the middle of the sprite down to the feet (as in the overworld)
 
@@ -197,6 +211,92 @@ namespace battle
             case ANIM_DAIN_DSMASH: return mf >= 31 ? 3 : -1;
             case ANIM_DAIN_SPIN:   return mf >= 20 ? 3 : -1;
             default:               return -1;
+        }
+    }
+
+    inline int rodgey_katana_step(int anim, int mf, bool& is_stab, bool& spin_left_half, int& rot_deg)
+    {
+        is_stab = false;
+        spin_left_half = false;
+        rot_deg = 0;
+        switch(anim)
+        {
+            case ANIM_RODGEY_K_CHARGE:
+                is_stab = true;
+                if(mf < 10) { return 0; }
+                if(mf < 20) { return 1; }
+                return 2;
+            case ANIM_RODGEY_K_STAB:
+                is_stab = true;
+                if(mf < 6)  { return 0; }
+                if(mf < 10) { return 1; }
+                if(mf < 13) { return 2; }
+                if(mf < 18) { return 3; }
+                if(mf < 26) { return 4; }
+                return 5;
+            case ANIM_RODGEY_K_DAIR:
+                if(mf >= 34) { return -1; }
+                is_stab = true;
+                rot_deg = 270;
+                return (mf < 6) ? 2 : 4;
+            case ANIM_RODGEY_K_JAB:
+                if(mf < 6)  { return 0; }
+                if(mf < 10) { return 1; }
+                if(mf < 16) { return 2; }
+                if(mf < 20) { return 3; }
+                if(mf < 24) { return 2; }
+                if(mf < 28) { return 1; }
+                if(mf < 33) { return 0; }
+                return 3;
+            case ANIM_RODGEY_K_FSMASH:
+                if(mf < 12) { return 0; }
+                if(mf < 16) { return 1; }
+                if(mf < 22) { return 2; }
+                return 3;
+            case ANIM_RODGEY_K_USMASH:
+                if(mf < 11) { return 0; }
+                if(mf < 15) { return 1; }
+                if(mf < 20) { return 2; }
+                return 3;
+            case ANIM_RODGEY_K_DSMASH:
+                if(mf < 8)  { return 0; }
+                if(mf < 12) { return 1; }
+                if(mf < 17) { return 2; }
+                if(mf < 21) { spin_left_half = true; return 0; }
+                if(mf < 25) { spin_left_half = true; return 1; }
+                if(mf < 30) { spin_left_half = true; return 2; }
+                spin_left_half = true;
+                return 3;
+            case ANIM_RODGEY_K_SIDEB:
+                if(mf < 8)  { return 0; }
+                if(mf < 14) { return (mf - 8) / 2; }          // Slash: 0 -> 1 -> 2
+                if(mf < 20) { return 2 - (mf - 14) / 2; }     // Reversed: 2 -> 1 -> 0
+                if(mf < 26) { return 2 - (mf - 20) / 2; }     // Reversed: 2 -> 1 -> 0
+                if(mf < 32) { return (mf - 26) / 2; }         // Slash: 0 -> 1 -> 2
+                if(mf < 38) { return 3; }
+                return -1;
+            case ANIM_RODGEY_K_UPB:
+                if(mf < 6)  { return 0; }
+                if(mf < 12) { return 1; }
+                if(mf < 24) { return 2; }
+                if(mf < 30) { return 2; }
+                if(mf < 36) { return 1; }
+                if(mf < 42) { return 0; }
+                return -1;
+            case ANIM_RODGEY_K_REFLECT:
+                return 1;
+            case ANIM_RODGEY_K_AIR:
+                if(mf < 7)  { return 0; }
+                if(mf < 11) { return 1; }
+                if(mf < 16) { return 2; }
+                return 3;
+            case ANIM_RODGEY_K_FS:
+                if(mf < 6)  { return 0; }
+                if(mf < 12) { return 1; }
+                if(mf < 18) { return 2; }
+                return 3;
+            default:
+                return -1;
         }
     }
 
@@ -384,6 +484,120 @@ namespace battle
                 return sheet_frame(side, true) + 1;
             case ANIM_DAIN_THROW:
                 return play_once(dain_hit_pan, 3, 4, 0, move_frame, true) + (side == DIR_LEFT ? dain_hit_pan_offset : 0);
+            case ANIM_RODGEY_F_JAB:
+            {
+                if(move_frame < 9)
+                {
+                    const int p = play_once(rodgey_punch, 5, 2, 0, move_frame, true);
+                    return p + (side == DIR_LEFT ? rodgey_punch_offset : 0);
+                }
+                if(move_frame < 16)
+                {
+                    const int p = play_once(rodgey_lefty_punch, 3, 2, 9, move_frame, true);
+                    return p + (side == DIR_LEFT ? rodgey_lefty_punch_offset : 0);
+                }
+                if(move_frame < 23)
+                {
+                    const int p = play_once(rodgey_punch, 5, 1, 16, move_frame, true);
+                    return p + (side == DIR_LEFT ? rodgey_punch_offset : 0);
+                }
+                if(move_frame < 31)
+                {
+                    const int p = play_once(rodgey_lefty_punch, 3, 3, 23, move_frame, true);
+                    return p + (side == DIR_LEFT ? rodgey_lefty_punch_offset : 0);
+                }
+                return sheet_frame(side, false);
+            }
+            case ANIM_RODGEY_F_HEAVY:
+            {
+                const int off = side == DIR_LEFT ? rodgey_punch_offset : 0;
+                if(move_frame < 15) { return rodgey_punch[0] + off; }
+                if(move_frame < 30) { return rodgey_punch[1] + off; }
+                if(move_frame < 32) { return rodgey_punch[2] + off; }
+                if(move_frame < 36) { return rodgey_punch[3] + off; }
+                if(move_frame < 48) { return rodgey_punch[4] + off; }
+                return sheet_frame(side, false);
+            }
+            case ANIM_RODGEY_F_USMASH:
+            {
+                static const int order[4] = { DIR_DOWN, DIR_RIGHT, DIR_UP, DIR_LEFT };
+                if(move_frame < 15) { return sheet_frame(order[(move_frame / 3) % 4], false); }
+                if(move_frame < 26) { return rodgey_fly_kick + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0); }
+                return sheet_frame(side, false);
+            }
+            case ANIM_RODGEY_F_DSMASH:
+            {
+                if(move_frame < 11)
+                {
+                    const int p = play_once(rodgey_punch, 5, 2, 0, move_frame, true);
+                    return p + rodgey_punch_offset;
+                }
+                if(move_frame < 24)
+                {
+                    const int p = play_once(rodgey_lefty_punch, 3, 3, 12, move_frame, true);
+                    return p;
+                }
+                return sheet_frame(side, false);
+            }
+            case ANIM_RODGEY_F_SIDEB:
+                if(move_frame < 6)  { return sheet_frame(side, true); }
+                if(move_frame < 40) { return rodgey_fly_kick + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0); }
+                return rodgey_land + (side == DIR_LEFT ? rodgey_land_offset : 0);
+            case ANIM_RODGEY_F_UPB:
+                if(move_frame < 34) { return rodgey_fly_kick + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0); }
+                return rodgey_land + (side == DIR_LEFT ? rodgey_land_offset : 0);
+            case ANIM_RODGEY_F_PARRY:
+            case ANIM_RODGEY_K_REFLECT:
+                return facing > 0 ? SHIELD : SHIELD + 1;
+            case ANIM_RODGEY_F_PARRY_HIT:
+            {
+                const int p = play_once(rodgey_punch, 5, 3, 0, move_frame, true);
+                return p + (side == DIR_LEFT ? rodgey_punch_offset : 0);
+            }
+            case ANIM_RODGEY_F_AIR:
+                return (move_frame < 14) ? (rodgey_fly_kick + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0))
+                                         : (sheet_frame(side, true) + 1);
+            case ANIM_RODGEY_F_DAIR:
+                return (move_frame < 30 ? rodgey_fly_kick : rodgey_land) + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0);
+            case ANIM_RODGEY_F_FS:
+                return rodgey_fly_kick + (side == DIR_LEFT ? rodgey_fly_kick_offset : 0);
+            case ANIM_RODGEY_K_THROW_END:
+                return rodgey_punch[move_frame < 7 ? 3 : 4] + (side == DIR_LEFT ? rodgey_punch_offset : 0);
+            case ANIM_RODGEY_K_DAIR:
+                if(move_frame >= 34) { return rodgey_land + (side == DIR_LEFT ? rodgey_land_offset : 0); }
+                return sheet_frame(DIR_DOWN, true) + walk_frames[(move_frame / 4) % 4];
+            case ANIM_RODGEY_K_CHARGE:
+            case ANIM_RODGEY_K_STAB:
+            case ANIM_RODGEY_K_JAB:
+            case ANIM_RODGEY_K_FSMASH:
+            case ANIM_RODGEY_K_USMASH:
+            case ANIM_RODGEY_K_DSMASH:
+            case ANIM_RODGEY_K_SIDEB:
+            case ANIM_RODGEY_K_UPB:
+            case ANIM_RODGEY_K_AIR:
+            case ANIM_RODGEY_K_FS:
+            {
+                bool is_stab = false;
+                bool left_half = false;
+                int rot_deg = 0;
+                const int kstep = rodgey_katana_step(anim, move_frame, is_stab, left_half, rot_deg);
+                if(anim == ANIM_RODGEY_K_UPB && move_frame >= 42)
+                {
+                    return rodgey_land + (side == DIR_LEFT ? rodgey_land_offset : 0);
+                }
+                const int kside = (anim == ANIM_RODGEY_K_DSMASH) ? (left_half ? DIR_LEFT : DIR_RIGHT) : side;
+                if(kstep >= 0)
+                {
+                    if(is_stab)
+                    {
+                        const int pi = kstep > 4 ? 4 : kstep;
+                        return rodgey_punch[pi] + (kside == DIR_LEFT ? rodgey_punch_offset : 0);
+                    }
+                    const int si = kstep > 2 ? 2 : kstep;
+                    return rodgey_swing[si] + (kside == DIR_LEFT ? rodgey_swing_offset : 0);
+                }
+                return sheet_frame(side, false);
+            }
             case ANIM_STANCE:   return sheet_frame(DIR_DOWN, false);
             default:            return sheet_frame(side, true);
         }
@@ -445,6 +659,7 @@ namespace battle
             case PROJ_FOOD_EGG:     return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 2 };
             case PROJ_FOOD_SAUSAGE: return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 3 };
             case PROJ_FOOD_STEAK:   return ProjArt{ &bn::sprite_items::dain_props, 1, 1, 4 };
+            case PROJ_KATANA:       return ProjArt{ &bn::sprite_items::katana, 1, 1, rodgey_sword_stab[5] };
             default:             return ProjArt{ &bn::sprite_items::water_shot, 2, 5 };   // PROJ_WATER
         }
     }

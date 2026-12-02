@@ -279,7 +279,7 @@ namespace
         end("Come hang out whenever ya want!").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
-        ask3("What's the move, buddy?", "Follow me", "@follow_q", "Chat", "@chat", "Nothing", "@end"),
+        ask3("What's the move, buddy?", "Fight", "@fight_q", "Chat", "@chat", "Nothing", "@end"),
 
         rand_from(rodgey_chats).tag_as("@chat"),
         end("The breeze up on this cliff hits different!", EMO_HAPPY).tag_as("@r_chat1"),
@@ -289,6 +289,9 @@ namespace
         ask_yn("Ooh, going on an adventure? Can I come?", nullptr, "@no").tag_as("@follow_q"),
         end("Heck yeah! Lead the way!", EMO_HAPPY).act(ACT_FOLLOW),
         end("Aw, alright! I'll stay up here!").tag_as("@no"),
+
+        ask_yn("Oh, wanna practice with me?", "@fight", "@no").tag_as("@fight_q"),
+        end("Alright, show me what you got!", EMO_ANGRY).tag_as("@fight").act(ACT_BATTLE),
 
         ask_yn("Want me to wait here?", nullptr, "@keep").tag_as("@stop_q"),
         end("Gotcha, I'll chill right here!").act(ACT_STOP_FOLLOW),

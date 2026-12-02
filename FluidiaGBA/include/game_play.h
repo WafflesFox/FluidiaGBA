@@ -154,7 +154,8 @@ namespace
         int trans_warp = 0;                      // which warp of the current map we are going through
         int trans_dir = DOWN;                    // the way the player was facing when it started
         bn::fixed trans_pos = 0;                 // 0 = the block covers the whole screen
-        int battle_npc = -1;                     // >= 0: the wipe that is closing is the start of a battle against this NPC
+        int battle_npc = -1;
+        int active_btl_map = MAP_WORLD;                     // >= 0: the wipe that is closing is the start of a battle against this NPC
         // bool snepTalked = false;
         // DEBUGGING THE TEXT BOX
         // bn::vector<bn::sprite_ptr, 8> test_sprites;
@@ -167,6 +168,17 @@ namespace
             if(battle_ui.active())
             {
                 battle_ui.update(text);
+                if(battle_ui.active() && battle_ui.in_result())
+                {
+                    music.stop();
+                }
+                else if(battle_ui.active() && map_def(active_btl_map).btl_music == nullptr)
+                {
+                    const int mood = battle_ui.music_mood();
+                    if(mood == 1)      { music.switch_xm_smooth(bn::music_items::battle_winning, BATTLE_WINNING_ORDERS); }
+                    else if(mood == 2) { music.switch_xm_smooth(bn::music_items::battle_losing,  BATTLE_LOSING_ORDERS);  }
+                    else               { music.switch_xm_smooth(bn::music_items::battle_normal,  BATTLE_NORMAL_ORDERS);  }
+                }
 
                 const unsigned ev = battle_ui.events;                   // sound effects: change these numbers to your own sounds
                 if(ev & battle::EV_SHOT) { sfx(7); }
@@ -220,6 +232,24 @@ namespace
                 phone_ui.update(text);
                 if(!phone_ui.active())
                 {
+                    phone::DebugBattleLaunch dbg_req;
+                    if(phone_ui.consume_battle_launch(dbg_req))
+                    {
+                        music.update();
+                        bn::core::update();
+                        make_blocks(blocks);
+                        move_blocks(blocks, RIGHT, 0);
+                        active_btl_map = dbg_req.stage;
+                        play_battle_music(music, dbg_req.stage);
+                        battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint,
+                                              map_night_affected(dbg_req.stage) ? current_tod() : 0);
+                        const battle::FighterDef* p1_ally = (dbg_req.p1_ally >= 0 && dbg_req.p1_ally < playable_count) ? playable_fighters[dbg_req.p1_ally] : nullptr;
+                        const battle::FighterDef* foe2    = (dbg_req.foe2 >= 0 && dbg_req.foe2 < playable_count) ? playable_fighters[dbg_req.foe2] : nullptr;
+                        battle_ui.start(*playable_fighters[dbg_req.p1], *playable_fighters[dbg_req.foe1],
+                                        map_stage(dbg_req.stage), blocks, text, unsigned(random_int(60000) + 1),
+                                        p1_ally, battle::Buff(), nullptr, debug_mode, nullptr, -1, &waffle_fighter, foe2);
+                        continue;
+                    }
                     music.update();
                     bn::core::update();
                     ow_fx.setup(current_map);
@@ -271,7 +301,16 @@ namespace
                 waffle_pal.set_fade(bn::color(0, 0, 0), 0);
                 music.update();
                 bn::core::update();
-                phone_ui.open(text, debug_mode, &clock);
+                static const char* dbg_f_names[playable_count];
+                static const char* dbg_s_names[MAP_COUNT];
+                for(int i = 0; i < playable_count; ++i) { dbg_f_names[i] = playable_fighters[i]->name; }
+                for(int i = 0; i < MAP_COUNT; ++i)      { dbg_s_names[i] = map_name(i); }
+                static phone::DebugBattleConfig dbg_btl_cfg;
+                dbg_btl_cfg.fighter_names = dbg_f_names;
+                dbg_btl_cfg.fighter_count = playable_count;
+                dbg_btl_cfg.stage_names = dbg_s_names;
+                dbg_btl_cfg.stage_count = MAP_COUNT;
+                phone_ui.open(text, debug_mode, &clock, &dbg_btl_cfg);
             }
             
             if(bn::keypad::start_pressed() && !phone_ui.active() && !battle_ui.active())
@@ -616,7 +655,8 @@ namespace
 
                         if(synced)
                         {
-                            music.play(battle_music(btl_map));
+                            active_btl_map = btl_map;
+                            play_battle_music(music, btl_map);
                             battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(btl_map) ? current_tod() : 0);
                             battle_ui.start(*playable_fighters[p1_pick], *playable_fighters[p2_pick], map_stage(btl_map),
                                             blocks, text, btl_seed, nullptr, battle::Buff(), nullptr, false,
@@ -670,7 +710,8 @@ namespace
                         text_sprites.clear();
                         debug_text_sprites.clear();
                         debug_hud.hide();
-                        music.play(battle_music(current_map));
+                        active_btl_map = current_map;
+                        play_battle_music(music, current_map);
                         remote_waffle.reset();
                         conn_text_sprites.clear();
                         conn_banner_timer = 0;

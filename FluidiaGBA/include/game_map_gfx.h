@@ -30,7 +30,7 @@ namespace
             nullptr,
             nullptr, world::tiles_w, world::tiles_h,
             world_warps, sizeof(world_warps) / sizeof(world_warps[0]),
-            nullptr, &world_stage, &battle_track,
+            nullptr, &world_stage, nullptr,
             ATM_CLOUDS,
             &world::tilemap,
             world::trees, world::tree_count,
@@ -41,7 +41,7 @@ namespace
             nullptr,
             world2::walkable, world2::tiles_w, world2::tiles_h,
             world2_warps, sizeof(world2_warps) / sizeof(world2_warps[0]),
-            nullptr, &world2_stage, &battle_track,
+            nullptr, &world2_stage, nullptr,
             ATM_CLOUDS,
         },
         {
@@ -50,7 +50,7 @@ namespace
             nullptr,
             house_interior::walkable, house_interior::tiles_w, house_interior::tiles_h,
             house_warps, sizeof(house_warps) / sizeof(house_warps[0]),
-            &house_track, &house_stage, &battle_track,
+            &house_track, &house_stage, nullptr,
             ATM_SUNBEAMS,
             nullptr, nullptr, 0, false,
         },
@@ -60,7 +60,7 @@ namespace
             &bn::regular_bg_items::demo_top,
             demo::walkable, demo::tiles_w, demo::tiles_h,
             world3_warps, sizeof(world3_warps) / sizeof(world3_warps[0]),
-            nullptr, &world3_stage, &battle_track,
+            nullptr, &world3_stage, nullptr,
             ATM_CLOUDS,
         },
     };
@@ -75,7 +75,21 @@ namespace
     inline const char* map_name(int id) { return map_def(id).name; }
     inline const MusicTrack& map_music(int id) { return *map_def(id).music; }
     inline const battle::StageDef& map_stage(int id) { return *map_def(id).stage; }
-    inline const MusicTrack& battle_music(int id) { return *map_def(id).btl_music; }
+
+    inline void play_battle_music(MusicPlayer& music, int map_id, int mood = 0)
+    {
+        const MapDef& m = map_def(map_id);
+        if(m.btl_music == nullptr)
+        {
+            if(mood == 1)      { music.play_xm(bn::music_items::battle_winning); }
+            else if(mood == 2) { music.play_xm(bn::music_items::battle_losing);  }
+            else               { music.play_xm(bn::music_items::battle_normal);  }
+        }
+        else
+        {
+            music.play(*m.btl_music);
+        }
+    }
     inline bool map_is_tilemap(int id) { return map_def(id).tilemap != nullptr; }
     inline bool map_night_affected(int id) { return map_def(id).night_affected; }
 

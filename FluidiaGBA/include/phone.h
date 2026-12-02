@@ -26,6 +26,7 @@
 #include "bn_sprite_items_flappy_bird.h"
 #include "bn_sprite_items_flappy_pipe.h"
 #include "bn_sprite_items_icon_settings.h"
+#include "bn_sprite_items_hit_spark.h"
 
 #include "phone_logic.h"
 #include "changelog.h"
@@ -66,14 +67,42 @@ namespace phone
     constexpr int LOG_LINES = 6;
     constexpr int LOG_MAX   = 64;
 
-    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
+    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_DEBUG_BTL };
 
-    constexpr int APP_COUNT = 6;
-    constexpr int APP_IDS[APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK };
-    constexpr const char* APP_NAMES[APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock" };
+    struct DebugBattleConfig
+    {
+        const char* const* fighter_names = nullptr;
+        int fighter_count = 0;
+        const char* const* stage_names = nullptr;
+        int stage_count = 0;
+    };
 
-    inline int home_x(int i) { return (i % 3 - 1) * 68; }
-    inline int home_y(int i) { return -20 + (i / 3) * 50; }
+    struct DebugBattleLaunch
+    {
+        bool requested = false;
+        int p1 = 0;
+        int p1_ally = -1;
+        int foe1 = 1;
+        int foe2 = -1;
+        int stage = 0;
+    };
+
+    constexpr int BASE_APP_COUNT = 6;
+    constexpr int DEBUG_APP_COUNT = 7;
+    constexpr int APP_IDS[DEBUG_APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_DEBUG_BTL };
+    constexpr const char* APP_NAMES[DEBUG_APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock", "Fight" };
+
+    inline int home_x(int i, bool debug_on)
+    {
+        if(!debug_on) { return (i % 3 - 1) * 68; }
+        if(i < 4)     { return -84 + i * 56; }
+        return -56 + (i - 4) * 56;
+    }
+    inline int home_y(int i, bool debug_on)
+    {
+        if(!debug_on) { return -20 + (i / 3) * 50; }
+        return i < 4 ? -20 : 30;
+    }
 
     class Phone
     {
@@ -81,13 +110,28 @@ namespace phone
         bool active() const { return is_open; }
         const Options& settings() const { return options; }
 
-        void open(bn::sprite_text_generator& text, bool debug_mode = false, GameClock* game_clock = nullptr)
+        bool consume_battle_launch(DebugBattleLaunch& out)
+        {
+            if(!btl_launch.requested) { return false; }
+            out = btl_launch;
+            btl_launch.requested = false;
+            return true;
+        }
+
+        void open(bn::sprite_text_generator& text, bool debug_mode = false, GameClock* game_clock = nullptr,
+                  const DebugBattleConfig* battle_cfg = nullptr)
         {
             is_open = true;
             debug_enabled = debug_mode;
             clock = game_clock;
+            dbg_btl_cfg = battle_cfg;
+            btl_launch.requested = false;
             shown_clock_min = -1;
-            if(!debug_enabled && settings_sel >= 3) { settings_sel = 0; }
+            if(!debug_enabled)
+            {
+                if(settings_sel >= 3) { settings_sel = 0; }
+                if(home_sel >= BASE_APP_COUNT) { home_sel = 0; }
+            }
             text.set_bg_priority(0);
             text.set_center_alignment();
             go_home(text);
@@ -105,6 +149,7 @@ namespace phone
                 case APP_STOPWATCH: update_stopwatch(text); break;
                 case APP_SETTINGS:  update_settings(text);  break;
                 case APP_CLOCK:     update_clock(text);     break;
+                case APP_DEBUG_BTL: update_debug_btl(text); break;
                 default:            update_home(text);      break;
             }
         }
@@ -121,7 +166,7 @@ namespace phone
         bn::fixed wall_cam = 0;
         bn::fixed wall_step = 0.2;
 
-        bn::vector<bn::sprite_ptr, 48> ui;
+        bn::vector<bn::sprite_ptr, 80> ui;
         bn::vector<bn::sprite_ptr, 96> display;
         bn::optional<bn::sprite_ptr> cursor;
 
@@ -134,6 +179,9 @@ namespace phone
         Stopwatch stopwatch;
         Options options;
         GameClock* clock = nullptr;
+        const DebugBattleConfig* dbg_btl_cfg = nullptr;
+        DebugBattleLaunch btl_launch;
+        int dbg_btl_row = 0;
         int shown_clock_min = -1;
         int settings_sel = 0;
         int shown_tenths = -1;
@@ -248,19 +296,24 @@ namespace phone
             text.set_center_alignment();
             text.generate(SCREEN_CX, 70, "A:OPEN   B/L:EXIT", ui);
 
-            for(int i = 0; i < APP_COUNT; ++i)
+            const int cnt = debug_enabled ? DEBUG_APP_COUNT : BASE_APP_COUNT;
+            for(int i = 0; i < cnt; ++i)
             {
+                const int hx = home_x(i, debug_enabled);
+                const int hy = home_y(i, debug_enabled);
                 bn::sprite_ptr icon = (APP_IDS[i] == APP_SETTINGS)
-                    ? bn::sprite_items::icon_settings.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)))
-                    : bn::sprite_items::phone_icons.create_sprite(bn::fixed(home_x(i)), bn::fixed(home_y(i)),
-                                                                  APP_IDS[i] == APP_CLOCK ? 3 : i);
+                    ? bn::sprite_items::icon_settings.create_sprite(bn::fixed(hx), bn::fixed(hy))
+                    : (APP_IDS[i] == APP_DEBUG_BTL)
+                        ? bn::sprite_items::hit_spark.create_sprite(bn::fixed(hx), bn::fixed(hy), 1)
+                        : bn::sprite_items::phone_icons.create_sprite(bn::fixed(hx), bn::fixed(hy),
+                                                                      APP_IDS[i] == APP_CLOCK ? 3 : i);
                 icon.set_bg_priority(0);
                 icon.set_z_order(0);
                 ui.push_back(icon);
-                text.generate(home_x(i), home_y(i) + 24, APP_NAMES[i], ui);
+                text.generate(hx, hy + 24, APP_NAMES[i], ui);
             }
             style_text_sprites(ui);
-            place_cursor(home_x(home_sel), home_y(home_sel) + 24);
+            place_cursor(home_x(home_sel, debug_enabled), home_y(home_sel, debug_enabled) + 24);
             refresh_home_clock(text);
         }
 
@@ -287,6 +340,7 @@ namespace phone
                 case APP_STOPWATCH:  open_stopwatch(text);  break;
                 case APP_SETTINGS:   open_settings(text);   break;
                 case APP_CLOCK:      open_clock(text);      break;
+                case APP_DEBUG_BTL:  open_debug_btl(text);  break;
                 default:                                    break;
             }
         }
@@ -295,16 +349,28 @@ namespace phone
         {
             if(clock && clock->minutes != shown_clock_min) { refresh_home_clock(text); }
 
+            const int cnt = debug_enabled ? DEBUG_APP_COUNT : BASE_APP_COUNT;
             int next = home_sel;
-            if(bn::keypad::left_pressed() && home_sel % 3 > 0)                                   { next = home_sel - 1; }
-            else if(bn::keypad::right_pressed() && home_sel % 3 < 2 && home_sel + 1 < APP_COUNT) { next = home_sel + 1; }
-            else if(bn::keypad::up_pressed() && home_sel >= 3)                                   { next = home_sel - 3; }
-            else if(bn::keypad::down_pressed() && home_sel + 3 < APP_COUNT)                      { next = home_sel + 3; }
+            if(!debug_enabled)
+            {
+                if(bn::keypad::left_pressed() && home_sel % 3 > 0)                                      { next = home_sel - 1; }
+                else if(bn::keypad::right_pressed() && home_sel % 3 < 2 && home_sel + 1 < cnt)         { next = home_sel + 1; }
+                else if(bn::keypad::up_pressed() && home_sel >= 3)                                      { next = home_sel - 3; }
+                else if(bn::keypad::down_pressed() && home_sel + 3 < cnt)                               { next = home_sel + 3; }
+            }
+            else
+            {
+                const bool r0 = home_sel < 4;
+                if(bn::keypad::left_pressed() && (r0 ? home_sel > 0 : home_sel > 4))                     { next = home_sel - 1; }
+                else if(bn::keypad::right_pressed() && (r0 ? home_sel < 3 : home_sel < cnt - 1))        { next = home_sel + 1; }
+                else if(bn::keypad::up_pressed() && !r0)                                                { next = home_sel - 4; }
+                else if(bn::keypad::down_pressed() && r0)                                               { next = (home_sel + 4 < cnt) ? home_sel + 4 : cnt - 1; }
+            }
 
             if(next != home_sel)
             {
                 home_sel = next;
-                place_cursor(home_x(home_sel), home_y(home_sel) + 24);
+                place_cursor(home_x(home_sel, debug_enabled), home_y(home_sel, debug_enabled) + 24);
             }
 
             if(bn::keypad::a_pressed())                                 { open_app(APP_IDS[home_sel], text); }
@@ -530,6 +596,108 @@ namespace phone
             else if(bn::keypad::b_pressed())
             {
                 go_home(text);
+            }
+        }
+
+        // ---------------------------------------------------------------- DEBUG BATTLE
+
+        void open_debug_btl(bn::sprite_text_generator& text)
+        {
+            app = APP_DEBUG_BTL;
+            clear_screen();
+            dbg_btl_row = 0;
+            if(dbg_btl_cfg && dbg_btl_cfg->fighter_count > 0)
+            {
+                const int fc = dbg_btl_cfg->fighter_count;
+                if(btl_launch.p1 >= fc)      { btl_launch.p1 = 0; }
+                if(btl_launch.foe1 >= fc)    { btl_launch.foe1 = fc > 1 ? 1 : 0; }
+                if(btl_launch.p1_ally >= fc) { btl_launch.p1_ally = -1; }
+                if(btl_launch.foe2 >= fc)    { btl_launch.foe2 = -1; }
+            }
+            if(dbg_btl_cfg && dbg_btl_cfg->stage_count > 0 && btl_launch.stage >= dbg_btl_cfg->stage_count)
+            {
+                btl_launch.stage = 0;
+            }
+            text.generate(SCREEN_CX, -62, "DEBUG BATTLE", ui);
+            text.set_left_alignment();
+            text.generate(-104, -38, "YOU:", ui);
+            text.generate(-104, -20, "ALLY:", ui);
+            text.generate(-104,  -2, "FOE:", ui);
+            text.generate(-104,  16, "FOE2:", ui);
+            text.generate(-104,  34, "STAGE:", ui);
+            text.set_center_alignment();
+            text.generate(SCREEN_CX, 66, "L/R:SET  START:GO  B:BACK", ui);
+            style_text_sprites(ui);
+            refresh_debug_btl(text);
+        }
+
+        void refresh_debug_btl(bn::sprite_text_generator& text)
+        {
+            display.clear();
+            const int fc = dbg_btl_cfg ? dbg_btl_cfg->fighter_count : 0;
+            const int sc = dbg_btl_cfg ? dbg_btl_cfg->stage_count : 0;
+            auto fname = [&](int idx) -> const char*
+            {
+                if(idx < 0 || !dbg_btl_cfg || idx >= fc) { return "NONE"; }
+                return dbg_btl_cfg->fighter_names[idx];
+            };
+            auto sname = [&](int idx) -> const char*
+            {
+                if(!dbg_btl_cfg || idx < 0 || idx >= sc) { return "Stage"; }
+                return dbg_btl_cfg->stage_names[idx];
+            };
+            static constexpr int ys[6] = { -38, -20, -2, 16, 34, 52 };
+            text.set_right_alignment();
+            text.generate(104, ys[0], fname(btl_launch.p1), display);
+            text.generate(104, ys[1], fname(btl_launch.p1_ally), display);
+            text.generate(104, ys[2], fname(btl_launch.foe1), display);
+            text.generate(104, ys[3], fname(btl_launch.foe2), display);
+            text.generate(104, ys[4], sname(btl_launch.stage), display);
+            text.set_center_alignment();
+            text.generate(SCREEN_CX, ys[5], "START BATTLE!", display);
+            style_text_sprites(display);
+            place_cursor(dbg_btl_row == 5 ? SCREEN_CX : 52, ys[dbg_btl_row]);
+        }
+
+        void update_debug_btl(bn::sprite_text_generator& text)
+        {
+            if(bn::keypad::b_pressed()) { go_home(text); return; }
+            if(bn::keypad::up_pressed())
+            {
+                dbg_btl_row = (dbg_btl_row + 5) % 6;
+                refresh_debug_btl(text);
+                return;
+            }
+            if(bn::keypad::down_pressed())
+            {
+                dbg_btl_row = (dbg_btl_row + 1) % 6;
+                refresh_debug_btl(text);
+                return;
+            }
+            if(bn::keypad::start_pressed() || (dbg_btl_row == 5 && bn::keypad::a_pressed()))
+            {
+                btl_launch.requested = true;
+                close();
+                return;
+            }
+            const int dir = (bn::keypad::right_pressed() || bn::keypad::a_pressed()) ? 1 : (bn::keypad::left_pressed() ? -1 : 0);
+            if(dir != 0 && dbg_btl_cfg)
+            {
+                const int fc = dbg_btl_cfg->fighter_count;
+                const int sc = dbg_btl_cfg->stage_count;
+                auto step_opt = [dir](int cur, int total, bool allow_none) -> int
+                {
+                    if(total <= 0) { return allow_none ? -1 : 0; }
+                    if(!allow_none) { return (cur + dir + total) % total; }
+                    int shifted = (cur + 1 + dir + (total + 1)) % (total + 1);
+                    return shifted - 1;
+                };
+                if(dbg_btl_row == 0)      { btl_launch.p1 = step_opt(btl_launch.p1, fc, false); }
+                else if(dbg_btl_row == 1) { btl_launch.p1_ally = step_opt(btl_launch.p1_ally, fc, true); }
+                else if(dbg_btl_row == 2) { btl_launch.foe1 = step_opt(btl_launch.foe1, fc, false); }
+                else if(dbg_btl_row == 3) { btl_launch.foe2 = step_opt(btl_launch.foe2, fc, true); }
+                else if(dbg_btl_row == 4) { btl_launch.stage = step_opt(btl_launch.stage, sc, false); }
+                refresh_debug_btl(text);
             }
         }
 

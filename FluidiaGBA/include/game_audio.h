@@ -25,23 +25,26 @@ namespace
     {
         return MusicTrack{ chunks, lengths_us, N, volume };
     }
-    constexpr bn::sound_item title_chunks[] = { bn::sound_items::title_00, bn::sound_items::title_01, bn::sound_items::title_02, bn::sound_items::title_03, bn::sound_items::title_04 };
     constexpr bn::sound_item house_chunks[] = { bn::sound_items::house_00, bn::sound_items::house_01,bn::sound_items::house_02,bn::sound_items::house_03,bn::sound_items::house_04,bn::sound_items::house_05,bn::sound_items::house_06};
-    constexpr bn::sound_item battle_chunks[]= { bn::sound_items::battle_00,bn::sound_items::battle_01,bn::sound_items::battle_02,bn::sound_items::battle_03,bn::sound_items::battle_04,bn::sound_items::battle_05};
 
-    constexpr int title_us[] = { 18023764, 17998367, 17998367, 17998367, 15282358 };   // 5 chunks
     constexpr int house_us[] = { 18023500, 17998375, 17998312, 17998375, 17998375, 17998375, 6688375 };   // 7 chunks
-    constexpr int battle_us[] = { 18023937, 18000000, 18000000, 18000000, 18000000, 2665750 };   // 6 chunks
-    constexpr MusicTrack title_track = make_track(title_chunks, title_us);
     constexpr MusicTrack house_track = make_track(house_chunks, house_us);
-    constexpr MusicTrack battle_track = make_track(battle_chunks, battle_us);
+
+    constexpr int BATTLE_NORMAL_ORDERS  = 8;
+    constexpr int BATTLE_WINNING_ORDERS = 8;
+    constexpr int BATTLE_LOSING_ORDERS  = 8;
 
     struct MusicPlayer
     {
-        static constexpr bn::fixed XM_VOLUME = 0.5;
+        static constexpr bn::fixed XM_VOLUME = 0.4;
+        static constexpr int FADE_FRAMES = 10;
 
         const MusicTrack* track = nullptr;
         bn::optional<bn::music_item> xm_track;
+        bn::optional<bn::music_item> pending_xm;
+        int pending_orders = 0;
+        int fade_step = 0;
+        bn::fixed xm_vol = XM_VOLUME;
         int chunk = 0;
         int elapsed_us = 0;
         bn::optional<bn::sound_handle> handle;
@@ -49,12 +52,12 @@ namespace
         void start_chunk(int carry_us)
         {
             handle = bn::sound::play_with_priority(100, track->chunks[chunk], track->volume);
-            elapsed_us = carry_us;      // keep the leftover so rounding never accumulates into drift
+            elapsed_us = carry_us;
         }
 
         void play(const MusicTrack& new_track)
         {
-            if(!xm_track && track == &new_track) { return; }
+            if(!xm_track && !pending_xm && track == &new_track) { return; }
             stop();
             track = &new_track;
             chunk = 0;
@@ -63,14 +66,67 @@ namespace
 
         void play_xm(const bn::music_item& item, bn::fixed volume = XM_VOLUME)
         {
-            if(xm_track && *xm_track == item && bn::music::playing()) { return; }
+            if(!pending_xm && fade_step == 0 && xm_track && *xm_track == item && bn::music::playing()) { return; }
             stop();
+            xm_vol = volume;
             xm_track = item;
             item.play(volume);
         }
 
-        void update()                   // once per frame, same as before
+        void switch_xm_smooth(const bn::music_item& item, int target_orders, bn::fixed volume = XM_VOLUME)
         {
+            if(pending_xm && *pending_xm == item) { return; }
+            if(!pending_xm && xm_track && *xm_track == item && fade_step <= 0 && bn::music::playing()) { return; }
+            if(!xm_track || !bn::music::playing())
+            {
+                play_xm(item, volume);
+                return;
+            }
+            pending_xm = item;
+            pending_orders = target_orders;
+            xm_vol = volume;
+            if(fade_step < 0)
+            {
+                const int cur = FADE_FRAMES + fade_step;
+                fade_step = cur > 1 ? cur : 1;
+            }
+            else if(fade_step == 0)
+            {
+                fade_step = FADE_FRAMES;
+            }
+        }
+
+        void update()
+        {
+            if(fade_step > 0)
+            {
+                --fade_step;
+                if(bn::music::playing())
+                {
+                    bn::music::set_volume(xm_vol * fade_step / FADE_FRAMES);
+                }
+                if(fade_step == 0 && pending_xm)
+                {
+                    int pos = bn::music::playing() ? bn::music::position() : 0;
+                    if(pending_orders > 0) { pos %= pending_orders; }
+                    else                   { pos = 0; }
+                    xm_track = *pending_xm;
+                    pending_xm.reset();
+                    xm_track->play(bn::fixed(0.05));
+                    if(pos > 0) { bn::music::set_position(pos); }
+                    fade_step = -FADE_FRAMES;
+                }
+            }
+            else if(fade_step < 0)
+            {
+                ++fade_step;
+                if(bn::music::playing())
+                {
+                    const int prog = FADE_FRAMES + fade_step;
+                    bn::music::set_volume(xm_vol * prog / FADE_FRAMES);
+                }
+            }
+
             if(!track) { return; }
 
             elapsed_us += FRAME_US;
@@ -87,6 +143,9 @@ namespace
             if(handle) { handle->stop(); handle.reset(); }
             if(xm_track || bn::music::playing()) { bn::music::stop(); }
             xm_track.reset();
+            pending_xm.reset();
+            pending_orders = 0;
+            fade_step = 0;
             track = nullptr;
         }
     };

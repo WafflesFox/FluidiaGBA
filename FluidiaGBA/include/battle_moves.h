@@ -791,6 +791,165 @@ namespace battle
         .set(SLOT_UAIR,         &dain_air_spin)
         .set(SLOT_DAIR,         &dain_air_spin);
 
+
+    // ============================================================================================
+    // ==== RODGEY ====
+    // ============================================================================================
+
+    // ---- KATANA FORM -----------------------------------------------------------------------
+    // Faster movement, more startup and end lag.
+
+    constexpr Move rodgey_k_stab = Move("Katana Stab", 34, ANIM_RODGEY_K_STAB)
+        .hit(Hitbox().frames(12, 19)
+                     .at(22, 14).size(28, 16)
+                     .dmg(10).launch(fp(3.2), fp(-1.8)).stun(20)
+                     .ignores_shield());
+
+    constexpr Move rodgey_k_throw_release = Move("Katana Throw", 16, ANIM_RODGEY_K_THROW_END)
+        .fires(3, Shot().of(PROJ_KATANA)
+                        .dmg(8).arc(fp(5.2), -fp(0.5), 1, 80)
+                        .size(22, 10).spawn(14, 14)
+                        .launch(fp(2.2), fp(-1.5)).stun(16));
+
+    constexpr Move rodgey_k_b_hold = Move("Katana Thrust", 1000, ANIM_RODGEY_K_CHARGE)
+        .charge_katana()
+        .swaps_when_holding(&rodgey_k_stab)
+        .alt_move2(&rodgey_k_throw_release);
+
+    constexpr Move rodgey_k_sideb = Move("Phantom Flurry", 56, ANIM_RODGEY_K_SIDEB)
+        .once_per_jump()
+        .dash(Drive().frames(8, 32).speed(fp(4.4), 0))
+        .hit(Hitbox().frames(8, 13).at(14, 14).size(26, 22).dmg(2).launch(fp(2.4), fp(-0.4)).stun(14))
+        .hit(Hitbox().frames(14, 19).at(14, 14).size(26, 22).dmg(2).launch(fp(2.4), fp(-0.4)).stun(14))
+        .hit(Hitbox().frames(20, 25).at(14, 14).size(26, 22).dmg(2).launch(fp(2.4), fp(-0.4)).stun(14))
+        .hit(Hitbox().frames(26, 32).at(18, 14).size(30, 24).dmg(5).launch(fp(4.5), fp(-2.8)).stun(22));
+
+    constexpr Move rodgey_k_upb = Move("Crescent Fall", 64, ANIM_RODGEY_K_UPB)
+        .once_per_jump()
+        .dash(Drive().frames(6, 18).speed(fp(1.0), -fp(5.0)))
+        .dash2(Drive().frames(24, 38).speed(fp(1.0), fp(5.8)))
+        .hit(Hitbox().frames(6, 18).at(10, 22).size(24, 26).dmg(7).launch(fp(0.5), -fp(5.0)).stun(20))
+        .hit(Hitbox().frames(24, 38).at(12, 10).size(26, 26).dmg(14).launch(fp(3.2), fp(4.0)).stun(26))
+        .ends_on_landing(42);
+
+    constexpr Move rodgey_k_reflect = Move("Blade Deflect", 32, ANIM_RODGEY_K_REFLECT)
+        .reflects(3, 25);
+
+    constexpr Move rodgey_k_jab = Move("Twin Slash", 46, ANIM_RODGEY_K_JAB)
+        .hit(Hitbox().frames(10, 15).at(20, 14).size(26, 20).dmg(5).launch(fp(0.5), fp(-0.5)).stun(16))
+        .hit(Hitbox().frames(24, 30).at(22, 14).size(28, 22).dmg(8).launch(fp(3.8), fp(-2.2)).stun(20));
+
+    constexpr Move rodgey_k_fsmash = Move("Iai Lunge", 58, ANIM_RODGEY_K_FSMASH)
+        .dash(Drive().frames(10, 18).speed(fp(3.5), 0))
+        .hit(Hitbox().frames(12, 19).at(24, 14).size(34, 24).dmg(14).launch(fp(5.0), fp(-3.0)).stun(26));
+
+    constexpr Move rodgey_k_usmash = Move("Rising Edge", 44, ANIM_RODGEY_K_USMASH)
+        .hit(Hitbox().frames(11, 18).at(10, 28).size(28, 30).dmg(12).launch(fp(0.8), fp(-5.4)).stun(26));
+
+    constexpr Move rodgey_k_dsmash = Move("Whirlwind Edge", 46, ANIM_RODGEY_K_DSMASH)
+        .hit(Hitbox().frames(10, 16).at(20, 12).size(28, 20).dmg(7).launch(fp(3.4), fp(-2.2)).stun(18).left_right())
+        .hit(Hitbox().frames(18, 24).at(-20, 12).size(28, 20).dmg(7).launch(fp(3.4), fp(-2.2)).stun(18).left_right());
+
+    constexpr Move rodgey_k_air = Move("Air Katana", 30, ANIM_RODGEY_K_AIR)
+        .hit(Hitbox().frames(7, 14).at(18, 14).size(28, 22).dmg(8).launch(fp(3.2), fp(-1.8)).stun(18));
+
+    constexpr Move rodgey_k_dair = Move("Plunging Stab", 48, ANIM_RODGEY_K_DAIR)
+        .dash(Drive().frames(6, 32).speed(0, fp(5.2)))
+        .hit(Hitbox().frames(6, 32).at(0, 4).size(16, 26).dmg(10).launch(fp(0.6), fp(3.8)).stun(20))
+        .ends_on_landing(34);
+
+    constexpr Move rodgey_k_fs_start = Move("Grand Slash", 34, ANIM_RODGEY_K_FS)
+        .dash(Drive().frames(5, 16).speed(fp(4.6), 0).stops_on_hit())
+        .hit(Hitbox().frames(6, 17).at(26, 14).size(42, 32).dmg(8).launch(0, fp(-2.5)).stun(24))
+        .starts_final_smash(FS_RODGEY_KATANA);
+
+    constexpr MoveSet rodgey_katana_moveset = MoveSet()
+        .set(SLOT_SPECIAL,      &rodgey_k_b_hold)
+        .set(SLOT_SPECIAL_SIDE, &rodgey_k_sideb)
+        .set(SLOT_SPECIAL_UP,   &rodgey_k_upb)
+        .set(SLOT_SPECIAL_DOWN, &rodgey_k_reflect)
+        .set(SLOT_JAB,          &rodgey_k_jab)
+        .set(SLOT_FSMASH,       &rodgey_k_fsmash)
+        .set(SLOT_USMASH,       &rodgey_k_usmash)
+        .set(SLOT_DSMASH,       &rodgey_k_dsmash)
+        .set(SLOT_NAIR,         &rodgey_k_air)
+        .set(SLOT_FAIR,         &rodgey_k_air)
+        .set(SLOT_BAIR,         &rodgey_k_air)
+        .set(SLOT_UAIR,         &rodgey_k_air)
+        .set(SLOT_DAIR,         &rodgey_k_dair);
+
+    // ---- FIGHTING FORM ---------------------------------------------------------------------
+    // Slightly slower movement, less startup and end lag.
+
+    constexpr Move rodgey_f_pickup = Move("Pick Up Katana", 12, ANIM_STAND)
+        .picks_up_katana(2);
+
+    constexpr Move rodgey_f_sideb = Move("Dragon Kick", 72, ANIM_RODGEY_F_SIDEB)
+        .once_per_jump()
+        .leaps(6, fp(3.8), -fp(3.6))
+        .hit(Hitbox().frames(7, 38).at(12, 12).size(22, 20).dmg(16).launch(fp(4.8), fp(-3.0)).stun(26).bounces(fp(4.4)))
+        .ends_on_landing(40);
+
+    constexpr Move rodgey_f_upb = Move("Sky Kick", 48, ANIM_RODGEY_F_UPB)
+        .once_per_jump()
+        .dash(Drive().frames(3, 14).speed(fp(1.0), -fp(4.8)))
+        .dash2(Drive().frames(18, 30).speed(fp(1.0), fp(5.4)))
+        .hit(Hitbox().frames(3, 14).at(10, 20).size(20, 24).dmg(6).launch(fp(0.5), -fp(4.6)).stun(18))
+        .hit(Hitbox().frames(18, 30).at(10, 10).size(22, 24).dmg(10).launch(fp(2.4), fp(3.6)).stun(22))
+        .ends_on_landing(34);
+
+    constexpr Move rodgey_f_parry_hit = Move("Parry Counter", 26, ANIM_RODGEY_F_PARRY_HIT)
+        .hit(Hitbox().frames(6, 12).at(16, 14).size(26, 22).dmg(14).launch(fp(5.0), fp(-3.0)).stun(28));
+
+    constexpr Move rodgey_f_parry = Move("Iron Parry", 32, ANIM_RODGEY_F_PARRY)
+        .counters_melee(3, 24, &rodgey_f_parry_hit);
+
+    constexpr Move rodgey_f_jab = Move("Four-Piece Combo", 36, ANIM_RODGEY_F_JAB)
+        .hit(Hitbox().frames(3, 6).at(16, 14).size(16, 12).dmg(2).launch(fp(0.3), 0).stun(12))
+        .hit(Hitbox().frames(10, 13).at(16, 14).size(16, 12).dmg(2).launch(fp(0.3), 0).stun(12))
+        .hit(Hitbox().frames(17, 20).at(16, 14).size(16, 12).dmg(2).launch(fp(0.3), 0).stun(12))
+        .hit(Hitbox().frames(24, 28).at(18, 14).size(20, 14).dmg(4).launch(fp(3.0), fp(-1.8)).stun(18));
+
+    constexpr Move rodgey_f_fsmash = Move("Armored Haymaker", 62, ANIM_RODGEY_F_HEAVY)
+        .super_armor(6, 32, 10)
+        .hit(Hitbox().frames(32, 38).at(20, 14).size(30, 22).dmg(22).launch(fp(6.2), fp(-3.2)).stun(32));
+
+    constexpr Move rodgey_f_usmash = Move("Cyclone Kick", 34, ANIM_RODGEY_F_USMASH)
+        .hit(Hitbox().frames(4, 12).at(0, 16).size(32, 24).dmg(4).launch(fp(0.5), fp(-2.8)).stun(16))
+        .hit(Hitbox().frames(15, 22).at(12, 28).size(26, 26).dmg(7).launch(fp(1.0), fp(-5.0)).stun(24));
+
+    constexpr Move rodgey_f_dsmash = Move("Dual Knuckle", 32, ANIM_RODGEY_F_DSMASH)
+        .hit(Hitbox().frames(5, 10).at(-18, 12).size(24, 18).dmg(6).launch(fp(2.8), fp(-1.8)).stun(16).left_right())
+        .hit(Hitbox().frames(13, 18).at(18, 12).size(24, 18).dmg(7).launch(fp(3.2), fp(-2.2)).stun(18).left_right());
+
+    constexpr Move rodgey_f_air = Move("Air Kick", 22, ANIM_RODGEY_F_AIR)
+        .hit(Hitbox().frames(3, 10).at(16, 12).size(22, 16).dmg(6).launch(fp(2.8), fp(-1.5)).stun(16));
+
+    constexpr Move rodgey_f_dair = Move("Meteor Pogo", 40, ANIM_RODGEY_F_DAIR)
+        .dash(Drive().frames(4, 30).speed(fp(1.0), fp(4.8)))
+        .hit(Hitbox().frames(4, 30).at(2, 4).size(16, 20).dmg(6).launch(fp(0.8), fp(2.6)).stun(16).bounces(fp(4.4)))
+        .ends_on_landing(30);
+
+    constexpr Move rodgey_f_fs_start = Move("Rushing Kick", 32, ANIM_RODGEY_F_FS)
+        .dash(Drive().frames(4, 15).speed(fp(5.0), 0).stops_on_hit())
+        .hit(Hitbox().frames(5, 16).at(18, 14).size(26, 24).dmg(8).launch(fp(1.5), fp(-2.5)).stun(24))
+        .starts_final_smash(FS_RODGEY_FIGHT);
+
+    constexpr MoveSet rodgey_fight_moveset = MoveSet()
+        .set(SLOT_SPECIAL,      &rodgey_f_pickup)
+        .set(SLOT_SPECIAL_SIDE, &rodgey_f_sideb)
+        .set(SLOT_SPECIAL_UP,   &rodgey_f_upb)
+        .set(SLOT_SPECIAL_DOWN, &rodgey_f_parry)
+        .set(SLOT_JAB,          &rodgey_f_jab)
+        .set(SLOT_FSMASH,       &rodgey_f_fsmash)
+        .set(SLOT_USMASH,       &rodgey_f_usmash)
+        .set(SLOT_DSMASH,       &rodgey_f_dsmash)
+        .set(SLOT_NAIR,         &rodgey_f_air)
+        .set(SLOT_FAIR,         &rodgey_f_air)
+        .set(SLOT_BAIR,         &rodgey_f_air)
+        .set(SLOT_UAIR,         &rodgey_f_air)
+        .set(SLOT_DAIR,         &rodgey_f_dair);
+
 }
 
 #endif

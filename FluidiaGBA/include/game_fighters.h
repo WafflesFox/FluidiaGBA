@@ -114,6 +114,27 @@ namespace
             &battle::dain_fs_start,
         },
     };
+    constexpr battle::FighterDef rodgey_fighter =
+    {
+        "Rodgey",
+        &bn::sprite_items::rodgey,
+        {
+            350,
+            battle::fp(2.7), battle::fp(0.65), battle::fp(0.32), battle::fp(0.38),
+            92, 88, 2,
+            6, 125, 165,
+            14, 28,
+            10,
+            75,
+            &battle::rodgey_katana_moveset,
+            100, 100, 100,
+            &battle::rodgey_k_fs_start,
+            false, false, false,
+            &battle::rodgey_fight_moveset,
+            &battle::rodgey_f_fs_start,
+            true,
+        },
+    };
 
     // Add any new playable fighters here — the Character Select screen adapts automatically!
     constexpr const battle::FighterDef* playable_fighters[] =
@@ -123,6 +144,7 @@ namespace
         &umb_fighter,
         &har_fighter,
         &dain_fighter,
+        &rodgey_fighter,
     };
     constexpr int playable_count = sizeof(playable_fighters) / sizeof(playable_fighters[0]);
 }

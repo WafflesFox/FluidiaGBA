@@ -1082,7 +1082,7 @@ def register_world_in_cpp(ns, map_id, display_name, proj):
             nullptr,
             nullptr, {ns}::tiles_w, {ns}::tiles_h,
             {ns}_warps, sizeof({ns}_warps) / sizeof({ns}_warps[0]),
-            nullptr, &world_stage, &battle_track,
+            nullptr, &world_stage, nullptr,
             ATM_CLOUDS,
             &{ns}::tilemap,
             {ns}::trees, {ns}::tree_count,

@@ -40,7 +40,7 @@ namespace battle
     constexpr int DRIVE_EXIT_PERCENT = 25;      // speed that is kept when a dash ends (the rest is thrown away so you don't keep sliding)
     constexpr int ABSORB_MARGIN = 6;            // fox thief catches shots this many pixels outside the body too
     constexpr int MAX_PROJECTILES = 8;
-    constexpr int MAX_FIGHTERS = 5;
+    constexpr int MAX_FIGHTERS = 6;
     constexpr int CLONE_CHARGE_MAX = 75;
     constexpr int CLONE_HP_COST = 5;
     constexpr int CLONE_LIFE_FRAMES = 60 * 20;
@@ -97,9 +97,10 @@ namespace battle
         PROJ_JUNK_PENCIL, PROJ_JUNK_APPLE, PROJ_JUNK_BAT, PROJ_JUNK_LAPTOP, PROJ_JUNK_BALL,
         PROJ_FIREBALL, PROJ_BOOMERANG, PROJ_ARROW, PROJ_MINECART, PROJ_TNT, PROJ_SONIC_SLASH,
         PROJ_SHADOW_BALL, PROJ_FOOD_EGG, PROJ_FOOD_SAUSAGE, PROJ_FOOD_STEAK,
+        PROJ_KATANA,
     };
     enum { FX_SPARK = 0, FX_DUST = 1 };
-    enum FinalSmashId { FS_NONE = 0, FS_WAFFLE_FIRE, FS_FILIP_DROP, FS_UMB_MINECART, FS_WAFFLE_MEAL , FS_HARUE_COMBO , FS_HARUE_SLICE, FS_DAIN_CLONE_BEAT};
+    enum FinalSmashId { FS_NONE = 0, FS_WAFFLE_FIRE, FS_FILIP_DROP, FS_UMB_MINECART, FS_WAFFLE_MEAL , FS_HARUE_COMBO , FS_HARUE_SLICE, FS_DAIN_CLONE_BEAT, FS_RODGEY_KATANA, FS_RODGEY_FIGHT };
 
     // Which pose to show during a move. You have no attack sprites yet, so battle.h shows stand-in frames.
     // When you draw real ones, only pick_frame() in battle.h needs to change.
@@ -123,6 +124,17 @@ namespace battle
         ANIM_DAIN_JAB, ANIM_DAIN_FSMASH, ANIM_DAIN_USMASH, ANIM_DAIN_DSMASH,
         ANIM_DAIN_SPIN, ANIM_DAIN_COOK, ANIM_DAIN_ABSORB, ANIM_DAIN_TELE,
         ANIM_DAIN_THROW, ANIM_DAIN_FS,
+
+        // Rodgey (Fighting form)
+        ANIM_RODGEY_F_JAB, ANIM_RODGEY_F_HEAVY, ANIM_RODGEY_F_USMASH, ANIM_RODGEY_F_DSMASH,
+        ANIM_RODGEY_F_SIDEB, ANIM_RODGEY_F_UPB, ANIM_RODGEY_F_PARRY, ANIM_RODGEY_F_PARRY_HIT,
+        ANIM_RODGEY_F_AIR, ANIM_RODGEY_F_DAIR, ANIM_RODGEY_F_FS,
+
+        // Rodgey (Katana form)
+        ANIM_RODGEY_K_JAB, ANIM_RODGEY_K_FSMASH, ANIM_RODGEY_K_USMASH, ANIM_RODGEY_K_DSMASH,
+        ANIM_RODGEY_K_CHARGE, ANIM_RODGEY_K_STAB, ANIM_RODGEY_K_THROW_END,
+        ANIM_RODGEY_K_SIDEB, ANIM_RODGEY_K_UPB, ANIM_RODGEY_K_REFLECT,
+        ANIM_RODGEY_K_AIR, ANIM_RODGEY_K_DAIR, ANIM_RODGEY_K_FS,
     };
 
     // Every button + direction combination is a SLOT. A fighter's MoveSet says which move sits in each slot.
@@ -162,6 +174,7 @@ namespace battle
         bool weapon_scaled = false;
         bool hits_ally = false;
         int delayed_boom_dmg = 0;
+        bool ignore_shield = false;
 
         constexpr Hitbox frames(int s, int e) const { Hitbox b = *this; b.start = s; b.end = e; return b; }
         constexpr Hitbox at(int px, int py) const   { Hitbox b = *this; b.x = px; b.y = py; return b; }
@@ -176,6 +189,7 @@ namespace battle
         constexpr Hitbox weapon() const             { Hitbox b = *this; b.weapon_scaled = true; return b; }
         constexpr Hitbox hits_teammates() const     { Hitbox b = *this; b.hits_ally = true; return b; }
         constexpr Hitbox delayed_boom(int dmg) const { Hitbox b = *this; b.delayed_boom_dmg = dmg; return b; }
+        constexpr Hitbox ignores_shield() const    { Hitbox b = *this; b.ignore_shield = true; return b; }
     };
 
     // Something that flies away (or just appears and stays, like an explosion).
@@ -205,6 +219,7 @@ namespace battle
         bool homing = false;
         bool no_flinch = false;
         int burn_chance = 0;
+        int katana_owner = -1;
 
         constexpr Shot homing_shot() const  { Shot s = *this; s.homing = true; return s; }
         constexpr Shot no_flinch_hit() const { Shot s = *this; s.no_flinch = true; return s; }
@@ -297,6 +312,8 @@ namespace battle
         int teleport_dist = 0;
         int absorb_cap = 1;
         bool shoots_bag = false;
+        bool charges_katana = false;
+        int pickup_katana_frame = -1;
 
         constexpr Move alt_move2(const Move* other) const { Move m = *this; m.alt2 = other; return m; }
         constexpr Move summon_stove(int frame) const      { Move m = *this; m.tech_frame = frame; m.summons_stove = true; return m; }
@@ -305,6 +322,8 @@ namespace battle
         constexpr Move teleports(int frame, int px) const { Move m = *this; m.teleport_frame = frame; m.teleport_dist = px; return m; }
         constexpr Move absorb_limit(int cap) const        { Move m = *this; m.absorb_cap = cap; return m; }
         constexpr Move fires_bag(int frame) const         { Move m = *this; m.shot_frame = frame; m.shoots_bag = true; return m; }
+        constexpr Move charge_katana() const              { Move m = *this; m.charges_katana = true; return m; }
+        constexpr Move picks_up_katana(int frame) const   { Move m = *this; m.pickup_katana_frame = frame; return m; }
 
         constexpr Move() = default;
         constexpr Move(const char* n, int total_frames, int pose) : name(n), duration(total_frames), anim(pose) {}
@@ -405,6 +424,9 @@ namespace battle
         bool spawns_crafting_table = false;
         bool electric_hits = false;             // true = this fighter's hits play the electric hit sounds (for immersion lol)
         bool spawns_stove_oven = false;
+        const MoveSet* alt_moves = nullptr;
+        const Move* alt_final_smash_move = nullptr;
+        bool has_katana_form = false;
     };
 
     // A small bonus from a companion that follows you but does not fight (main.cpp turns NPC traits into one of these).
@@ -540,6 +562,7 @@ namespace battle
         int dain_bag_count = 0;
         int dain_bag_dmg = 0;
         int burn_timer = 0;
+        bool no_katana = false;
     };
 
     struct Projectile
@@ -567,6 +590,20 @@ namespace battle
         int life = 0;
         int hp = BLOCK_HP;
         bool is_stove = false;
+    };
+
+    struct KatanaDrop
+    {
+        bool active = false;
+        int owner = -1;
+        int x16 = 0, y16 = 0;
+        int vx = 0, vy = 0;
+        int facing = 1;
+        bool falling = false;
+        int stuck_on = -1;
+        int rel_y = -14;
+        int bleed_timer = 0;
+        int stick_timer = 0;
     };
 
 
@@ -646,6 +683,7 @@ namespace battle
         int count = 2;              // 2 = one on one, 3 = you and a partner against the opponent
         Projectile proj[MAX_PROJECTILES];
         PlacedBlock blocks[MAX_BLOCKS];
+        KatanaDrop katanas[MAX_FIGHTERS];
         Effect fx[MAX_EFFECTS];
         Ai ai[MAX_FIGHTERS];
         FighterStats clone_stats[2] = {};
@@ -697,6 +735,14 @@ namespace battle
                 mix(p.state); mix(p.timer); mix(p.move_frame); mix(p.facing);
                 mix(p.har_charge); mix(p.har_power_timer); mix(p.bomb_timer);
                 mix(p.transform_of); mix(p.transform_timer); mix(p.transform_charge); mix(p.cook_charge); mix(p.cooked_food); mix(p.dain_bag_count); mix(p.burn_timer);
+                mix(p.no_katana ? 1 : 0);
+            }
+            for(int i = 0; i < MAX_FIGHTERS; ++i)
+            {
+                const KatanaDrop& kd = katanas[i];
+                mix(kd.active ? 1 : 0);
+                if(!kd.active) { continue; }
+                mix(kd.x16); mix(kd.y16); mix(kd.stuck_on); mix(kd.bleed_timer); mix(kd.stick_timer);
             }
             return h;
         }
@@ -849,11 +895,201 @@ namespace battle
             p.har_power_timer = 0;
             p.har_charge = 0;
             p.clone_charge = 0;
+            p.no_katana = false;
+            katanas[i] = KatanaDrop();
+            for(Projectile& pr : proj)
+            {
+                if(pr.active && pr.shot.kind == PROJ_KATANA && pr.shot.katana_owner == i) { pr.active = false; }
+            }
             if(p.orig_stats) { p.stats = p.orig_stats; }
             p.transform_of = -1;
             p.transform_timer = 0;
             p.state = p.on_ground ? ST_IDLE : ST_AIR;
             spawn_effect(FX_DUST, p.x16, p.y16 - (p.stats->body_h * FP) / 2, 14);
+        }
+
+        bool can_pickup_katana(int owner) const
+        {
+            if(owner < 0 || owner >= MAX_FIGHTERS) { return false; }
+            const KatanaDrop& kd = katanas[owner];
+            if(!kd.active || kd.stuck_on >= 0 || kd.falling) { return false; }
+            const Fighter& p = f[owner];
+            return abs_i(p.x16 - kd.x16) <= 28 * FP && abs_i(p.y16 - kd.y16) <= 28 * FP;
+        }
+
+        void drop_katana_to_ground(int owner, int x16, int y16, int vx)
+        {
+            if(owner < 0 || owner >= MAX_FIGHTERS || !f[owner].active || f[owner].is_clone) { return; }
+            KatanaDrop& kd = katanas[owner];
+            kd = KatanaDrop();
+            kd.active = true;
+            kd.owner = owner;
+            if(x16 < BODY_MARGIN * FP) { x16 = BODY_MARGIN * FP; }
+            if(x16 > (stage.length - BODY_MARGIN) * FP) { x16 = (stage.length - BODY_MARGIN) * FP; }
+            if(y16 > stage.ground_y * FP) { y16 = stage.ground_y * FP; }
+            kd.x16 = x16;
+            kd.y16 = y16;
+            kd.vx = vx;
+            kd.vy = -fp(1.4);
+            kd.facing = vx != 0 ? sign_i(vx) : f[owner].facing;
+            kd.falling = true;
+            kd.stuck_on = -1;
+        }
+
+        void rescue_stored_katana(Fighter& p)
+        {
+            if(p.has_stored && p.stored.kind == PROJ_KATANA && p.stored.katana_owner >= 0)
+            {
+                drop_katana_to_ground(p.stored.katana_owner, p.x16, p.y16 - 14 * FP, 0);
+                p.has_stored = false;
+            }
+            for(int k = 0; k < p.dain_bag_count; ++k)
+            {
+                if(p.dain_bag[k].kind == PROJ_KATANA && p.dain_bag[k].katana_owner >= 0)
+                {
+                    drop_katana_to_ground(p.dain_bag[k].katana_owner, p.x16, p.y16 - 14 * FP, 0);
+                    p.dain_bag[k].kind = PROJ_WATER;
+                    p.dain_bag[k].katana_owner = -1;
+                }
+            }
+        }
+
+        void apply_bleed(Fighter& t, int damage, int sx16, int sy16)
+        {
+            if(!t.active || t.state == ST_KO || winner >= 0) { return; }
+            if(t.state == ST_ATTACK && t.move && t.move->final_smash != FS_NONE) { return; }
+            t.hp -= damage;
+            spawn_effect(FX_SPARK, sx16, sy16, 8);
+            if(t.hp <= 0)
+            {
+                t.hp = 0;
+                rescue_stored_katana(t);
+                cancel_move(t);
+                t.has_stored = false;
+                t.state = ST_KO;
+                t.timer = 0;
+                if(t.is_clone)
+                {
+                    if(net_client) { t.hp = 1; t.state = ST_HURT; t.timer = 8; }
+                    else           { t.active = false; spawn_effect(FX_DUST, t.x16, t.y16 - 12 * FP, 16); }
+                }
+                else
+                {
+                    launch(t, fp(1.5), fp(-2.5), t.facing);
+                    ev.ko = true;
+                }
+            }
+        }
+
+        void update_katanas()
+        {
+            for(int k = 0; k < MAX_FIGHTERS; ++k)
+            {
+                KatanaDrop& kd = katanas[k];
+                if(!kd.active) { continue; }
+                if(kd.owner < 0 || !f[kd.owner].active || !f[kd.owner].no_katana)
+                {
+                    kd.active = false;
+                    continue;
+                }
+
+                if(kd.stuck_on >= 0)
+                {
+                    Fighter& v = f[kd.stuck_on];
+                    if(!v.active || v.state == ST_KO)
+                    {
+                        drop_katana_to_ground(kd.owner, v.x16, v.y16 + kd.rel_y * FP, -kd.facing * fp(1.0));
+                        continue;
+                    }
+                    kd.x16 = v.x16;
+                    kd.y16 = v.y16 + kd.rel_y * FP;
+
+                    if(++kd.bleed_timer >= 45)
+                    {
+                        kd.bleed_timer = 0;
+                        apply_bleed(v, 2, kd.x16, kd.y16);
+                    }
+                    if(--kd.stick_timer <= 0)
+                    {
+                        drop_katana_to_ground(kd.owner, v.x16, v.y16 + kd.rel_y * FP, -kd.facing * fp(1.0));
+                    }
+                    continue;
+                }
+
+                if(kd.falling)
+                {
+                    const int old_y16 = kd.y16;
+                    kd.vy += 5;
+                    if(kd.vy > fp(4.5)) { kd.vy = fp(4.5); }
+                    kd.x16 += kd.vx;
+                    kd.y16 += kd.vy;
+
+                    const int min_x16 = BODY_MARGIN * FP;
+                    const int max_x16 = (stage.length - BODY_MARGIN) * FP;
+                    if(kd.x16 < min_x16) { kd.x16 = min_x16; kd.vx = -kd.vx / 2; }
+                    if(kd.x16 > max_x16) { kd.x16 = max_x16; kd.vx = -kd.vx / 2; }
+
+                    int best_y16 = stage.ground_y * FP;
+                    bool landed = (kd.y16 >= best_y16);
+                    if(kd.vy >= 0)
+                    {
+                        const int kx = kd.x16 / FP;
+                        for(int p = 0; p < stage.platform_count; ++p)
+                        {
+                            const Platform& pl = stage.platforms[p];
+                            const int top16 = pl.y * FP;
+                            if(kx >= pl.x && kx <= pl.x + pl.w && old_y16 <= top16 + 4 * FP &&
+                               kd.y16 >= top16 && (!landed || top16 < best_y16))
+                            {
+                                landed = true;
+                                best_y16 = top16;
+                            }
+                        }
+                        for(int b = 0; b < MAX_BLOCKS; ++b)
+                        {
+                            const PlacedBlock& bl = blocks[b];
+                            if(!bl.active) { continue; }
+                            const int top16 = bl.y * FP;
+                            if(kx >= bl.x && kx <= bl.x + bl.w && old_y16 <= top16 + 4 * FP &&
+                               kd.y16 >= top16 && (!landed || top16 < best_y16))
+                            {
+                                landed = true;
+                                best_y16 = top16;
+                            }
+                        }
+                    }
+                    if(landed)
+                    {
+                        kd.y16 = best_y16;
+                        kd.vx = 0;
+                        kd.vy = 0;
+                        kd.falling = false;
+                    }
+                }
+                else
+                {
+                    if(kd.y16 < stage.ground_y * FP)
+                    {
+                        const int kx = kd.x16 / FP;
+                        const int ky = kd.y16 / FP;
+                        bool supported = false;
+                        for(int p = 0; p < stage.platform_count; ++p)
+                        {
+                            const Platform& pl = stage.platforms[p];
+                            if(kx >= pl.x && kx <= pl.x + pl.w && abs_i(ky - pl.y) <= 2) { supported = true; break; }
+                        }
+                        if(!supported)
+                        {
+                            for(int b = 0; b < MAX_BLOCKS; ++b)
+                            {
+                                const PlacedBlock& bl = blocks[b];
+                                if(bl.active && kx >= bl.x && kx <= bl.x + bl.w && abs_i(ky - bl.y) <= 2) { supported = true; break; }
+                            }
+                        }
+                        if(!supported) { kd.falling = true; kd.vy = 0; }
+                    }
+                }
+            }
         }
 
         void apply_final_smash_hit(int attacker_idx, int victim_idx, int damage, int kb_x, int kb_y, int stun,
@@ -877,7 +1113,15 @@ namespace battle
                 f[i].transform_charge = 0;
                 if(f[i].state != ST_KO) { f[i].state = f[i].on_ground ? ST_IDLE : ST_AIR; }
             }
-            for(Projectile& p : proj) { p.active = false; }
+            for(int i = 0; i < MAX_FIGHTERS; ++i) { if(f[i].active) { rescue_stored_katana(f[i]); } }
+            for(Projectile& p : proj)
+            {
+                if(p.active && p.shot.kind == PROJ_KATANA && p.shot.katana_owner >= 0)
+                {
+                    drop_katana_to_ground(p.shot.katana_owner, p.x16, p.y16, 0);
+                }
+                p.active = false;
+            }
 
             Fighter& attacker = f[attacker_idx];
             Fighter& victim = f[victim_idx];
@@ -908,10 +1152,10 @@ namespace battle
         }
 
         void start(const StageGeom& geometry, const FighterStats& player, const FighterStats& enemy, unsigned seed,
-                   const FighterStats* partner = nullptr)
+                   const FighterStats* partner = nullptr, const FighterStats* enemy_partner = nullptr)
         {
             stage = geometry;
-            count = partner ? 3 : 2;
+            count = (partner || enemy_partner) ? 4 : 2;
             rng = seed * 2654435761u + 977u;
             if(rng == 0) { rng = 1; }
             frame = 0;
@@ -937,21 +1181,25 @@ namespace battle
             next_block_id = 0;
             for(Projectile& p : proj) { p = Projectile(); }
             for(PlacedBlock& b : blocks) { b = PlacedBlock(); }
+            for(KatanaDrop& kd : katanas) { kd = KatanaDrop(); }
             for(Effect& e : fx) { e = Effect(); }
             for(Ai& brain : ai) { brain = Ai(); }
 
             const int player_x = geometry.spawn_player > 0 ? geometry.spawn_player : geometry.length * 3 / 10;
-            const FighterStats* stats[3] = { &player, &enemy, partner };
-            const int spawn[3] =
+            const int enemy_x = geometry.spawn_enemy > 0 ? geometry.spawn_enemy : geometry.length * 7 / 10;
+            const FighterStats* stats[4] = { &player, &enemy, partner, enemy_partner };
+            const int spawn[4] =
             {
                 player_x,
-                geometry.spawn_enemy > 0 ? geometry.spawn_enemy : geometry.length * 7 / 10,
+                enemy_x,
                 player_x - PARTNER_SPACING >= BODY_MARGIN ? player_x - PARTNER_SPACING : player_x + PARTNER_SPACING,
+                enemy_x + PARTNER_SPACING <= geometry.length - BODY_MARGIN ? enemy_x + PARTNER_SPACING : enemy_x - PARTNER_SPACING,
             };
 
             for(int i = 0; i < MAX_FIGHTERS; ++i) { f[i] = Fighter(); }
-            for(int i = 0; i < count; ++i)
+            for(int i = 0; i < 4; ++i)
             {
+                if(!stats[i]) { continue; }
                 f[i].active = true;
                 f[i].stats = stats[i];
                 f[i].orig_stats = stats[i];
@@ -1016,8 +1264,9 @@ namespace battle
                 if(!p.active || p.is_clone) { continue; }
                 const FighterStats& s = *p.stats;
                 const bool free_state = p.state == ST_IDLE || p.state == ST_WALK || p.state == ST_AIR || p.state == ST_SHIELD;
+                const Move* fs_m = (p.no_katana && s.alt_final_smash_move) ? s.alt_final_smash_move : s.final_smash_move;
                 if(winner < 0 && p.state != ST_KO && p.state != ST_GRABBED && free_state &&
-                   in[i].final_smash && s.final_smash_move && p.smash >= SMASH_MAX)
+                   in[i].final_smash && fs_m && p.smash >= SMASH_MAX)
                 {
                     p.smash = 0;
                     p.on_pig = false;
@@ -1025,7 +1274,7 @@ namespace battle
                     p.pig_hits = 0;
                     p.pig_hit_cd = 0;
                     if(in[i].move != 0) { p.facing = in[i].move; }
-                    begin_move(p, s.final_smash_move, true);
+                    begin_move(p, fs_m, true);
                     fs_freeze_timer = FS_FREEZE_FRAMES;
                     fs_freeze_user = i;
                     ev.final_smash_start = true;
@@ -1061,6 +1310,7 @@ namespace battle
                 update_blocks();
                 update_projectiles();
                 if(pending_final_smash >= 0) { return; }
+                update_katanas();
                 for(Effect& e : fx) { if(e.active && ++e.age >= e.life) { e.active = false; } }
             }
             ++frame;
@@ -1124,7 +1374,7 @@ namespace battle
             return best;
         }
 
-        static int team_of(int i) { return (i == 1 || i == 4) ? 1 : 0; }
+        static int team_of(int i) { return (i == 1 || i == 3 || i == 5) ? 1 : 0; }
 
         int foe_of(int i) const
         {
@@ -1215,13 +1465,15 @@ namespace battle
                 if(debug_cd > 0) { --debug_cd; return in; }
                 if(me.on_pig) { in.jump = true; debug_cd = 10; return in; }
 
+                const MoveSet* ms_dbg = (me.no_katana && me.stats->alt_moves) ? me.stats->alt_moves : me.stats->moves;
+                const Move* fs_dbg = (me.no_katana && me.stats->alt_final_smash_move) ? me.stats->alt_final_smash_move : me.stats->final_smash_move;
                 const int toward_dbg = op.x16 >= me.x16 ? 1 : -1;
                 if(debug_force_slot == SLOT_COUNT)
                 {
-                    if(!me.stats->final_smash_move || op.state == ST_KO) { return in; }
+                    if(!fs_dbg || op.state == ST_KO) { return in; }
                     if(me.smash < SMASH_MAX) { f[self].smash = SMASH_MAX; }
                     const int adx_dbg = abs_i(op.x16 - me.x16) / FP;
-                    const int max_r = (me.stats->final_smash_move->shot_frame >= 0) ? 160 : 44;
+                    const int max_r = (fs_dbg->shot_frame >= 0) ? 160 : 44;
                     if(adx_dbg > max_r || me.facing != toward_dbg) { in.move = toward_dbg; return in; }
                     in.final_smash = true;
                     debug_cd = 25;
@@ -1254,7 +1506,7 @@ namespace battle
                 }
 
                 const int slot = debug_force_slot;
-                if(!has_move(*me.stats, slot)) { return in; }
+                if(!ms_dbg || !ms_dbg->slot[slot]) { return in; }
 
                 const bool is_aerial = slot >= SLOT_NAIR && slot <= SLOT_DAIR;
                 if(is_aerial && me.on_ground) { in.jump = true; return in; }
@@ -1311,6 +1563,16 @@ namespace battle
             if(me.state == ST_ATTACK && me.move && (me.move->charges_cook || me.move->charges_transform))
             {
                 if(adx > 46 && ady < 52) { in.special_held = true; }
+                return in;
+            }
+
+            if(me.state == ST_ATTACK && me.move && me.move->charges_katana)
+            {
+                if(brain.charge_hold > 0)
+                {
+                    --brain.charge_hold;
+                    in.special_held = true;
+                }
                 return in;
             }
 
@@ -1470,15 +1732,17 @@ namespace battle
             }
 
             // 0c. Final Smash (only target the real opponent, never a clone!)
+            const MoveSet* active_ms = (me.no_katana && s.alt_moves) ? s.alt_moves : s.moves;
+            const Move* fs_ai = (me.no_katana && s.alt_final_smash_move) ? s.alt_final_smash_move : s.final_smash_move;
             const int real_foe_idx = non_clone_foe_of(self);
             const Fighter& real_foe = f[real_foe_idx];
-            if(can_act && s.final_smash_move && me.smash >= SMASH_MAX && real_foe.active && !real_foe.is_clone && real_foe.state != ST_KO)
+            if(can_act && fs_ai && me.smash >= SMASH_MAX && real_foe.active && !real_foe.is_clone && real_foe.state != ST_KO)
             {
                 const int fs_dx = (real_foe.x16 - me.x16) / FP;
                 const int fs_adx = abs_i(fs_dx);
                 const int fs_ady = abs_i((real_foe.y16 - me.y16) / FP);
                 const int fs_tow = fs_dx >= 0 ? 1 : -1;
-                const bool ranged_fs = s.final_smash_move->shot_frame >= 0;
+                const bool ranged_fs = fs_ai->shot_frame >= 0;
                 const int max_dx = ranged_fs ? 175 : 52;
                 const int max_dy = ranged_fs ? 26 : 32;
                 if(fs_adx < max_dx && fs_ady < max_dy)
@@ -1512,9 +1776,9 @@ namespace battle
                 }
             }
 
-            const Move* down_b = s.moves ? s.moves->slot[SLOT_SPECIAL_DOWN] : nullptr;
+            const Move* down_b = active_ms ? active_ms->slot[SLOT_SPECIAL_DOWN] : nullptr;
             const bool can_reflect = down_b && down_b->reflect_end > 0 && me.har_power_timer == 0;
-            const Move* neut_b_chk = s.moves ? s.moves->slot[SLOT_SPECIAL] : nullptr;
+            const Move* neut_b_chk = active_ms ? active_ms->slot[SLOT_SPECIAL] : nullptr;
             const bool stove_abs   = neut_b_chk && neut_b_chk->alt && neut_b_chk->alt->absorb_end > 0 &&
                                      has_active_stove(self) && me.dain_bag_count < DAIN_BAG_MAX;
             const bool can_absorb  = (down_b && down_b->absorb_end > 0 && !me.has_stored) || stove_abs;
@@ -1583,12 +1847,12 @@ namespace battle
             }
 
             // 2a. Harue strategic abilities: Focus Charge (Hold B) & Shadow Twin Clone (Powered Down+B)
-            const Move* neut_b = s.moves ? s.moves->slot[SLOT_SPECIAL] : nullptr;
+            const Move* neut_b = active_ms ? active_ms->slot[SLOT_SPECIAL] : nullptr;
             if(neut_b && neut_b->charges_power && can_act)
             {
                 if(me.har_power_timer > 0)
                 {
-                    const int cl_slot = (team_of(self) == 0) ? 3 : 4;
+                    const int cl_slot = (team_of(self) == 0) ? 4 : 5;
                     if(!f[cl_slot].active && down_b && down_b->alt && adx > 48 &&
                        (me.har_power_timer < 240 || random_below(1000) < 12 + skill / 6))
                     {
@@ -1633,6 +1897,44 @@ namespace battle
                 in.special_held = true;
                 in.down = true;
                 return in;
+            }
+
+            // 2a-2. Rodgey Katana retrieval & stab/throw
+            if(me.no_katana && can_act && katanas[self].active && katanas[self].stuck_on < 0 && !katanas[self].falling)
+            {
+                if(can_pickup_katana(self))
+                {
+                    in.special = true;
+                    return in;
+                }
+                const int kdx = (katanas[self].x16 - me.x16) / FP;
+                if(abs_i(kdx) > 16 && (adx > 46 || random_below(100) < 40 + skill / 3))
+                {
+                    in.move = kdx >= 0 ? 1 : -1;
+                    if(me.on_ground && katanas[self].y16 < me.y16 - 24 * FP && random_below(100) < 12) { in.jump = true; }
+                    return in;
+                }
+            }
+            if(neut_b && neut_b->charges_katana && can_act)
+            {
+                if(op.state == ST_SHIELD && adx < 46 && ady < 28 && random_below(100) < 25 + skill / 3)
+                {
+                    if(me.facing != toward) { in.move = toward; return in; }
+                    brain.charge_hold = 0;
+                    in.move = 0;
+                    in.special = true;
+                    in.special_held = false;
+                    return in;
+                }
+                if(adx >= 58 && adx <= 155 && ady < 26 && random_below(100) < 4 + skill / 14)
+                {
+                    if(me.facing != toward) { in.move = toward; return in; }
+                    brain.charge_hold = 22;
+                    in.move = 0;
+                    in.special = true;
+                    in.special_held = true;
+                    return in;
+                }
             }
 
             // 2b. Umbreon mining & crafting priority
@@ -1680,9 +1982,9 @@ namespace battle
                 brain.rush = random_below(100) < (40 + skill / 3 + rush_bias);
             }
             const bool op_stunned = (op.state == ST_HURT && op.timer >= 12);
-            const bool seeking_fs = s.final_smash_move != nullptr && me.smash >= SMASH_MAX &&
-                                    s.final_smash_move->shot_frame < 0 && real_foe.active && real_foe.state != ST_KO;
-            const bool has_zoning = (s.moves && s.moves->slot[SLOT_SPECIAL_UP] && s.moves->slot[SLOT_SPECIAL_UP]->shot_list_count > 0) ||
+            const bool seeking_fs = fs_ai != nullptr && me.smash >= SMASH_MAX &&
+                                    fs_ai->shot_frame < 0 && real_foe.active && real_foe.state != ST_KO;
+            const bool has_zoning = (active_ms && active_ms->slot[SLOT_SPECIAL_UP] && active_ms->slot[SLOT_SPECIAL_UP]->shot_list_count > 0) ||
                                     (neut_b && (neut_b->shot_frame >= 0 || neut_b->shot_list_count > 0 || neut_b->charges_power));
             const int move_dx = seeking_fs ? ((real_foe.x16 - me.x16) / FP) : dx;
             const int move_adx = abs_i(move_dx);
@@ -1703,10 +2005,10 @@ namespace battle
                 const bool grounded = me.on_ground;
                 const bool facing_op = me.facing == toward;
                 const int urge = 2 + skill / 18 + (brain.rush ? 3 : 0) + (op_stunned ? 12 : 0);
-                const Move* side_b = s.moves ? s.moves->slot[SLOT_SPECIAL_SIDE] : nullptr;
-                const Move* up_b   = s.moves ? s.moves->slot[SLOT_SPECIAL_UP] : nullptr;
-                const Move* fsmash = s.moves ? s.moves->slot[SLOT_FSMASH] : nullptr;
-                const Move* dsmash = s.moves ? s.moves->slot[SLOT_DSMASH] : nullptr;
+                const Move* side_b = active_ms ? active_ms->slot[SLOT_SPECIAL_SIDE] : nullptr;
+                const Move* up_b   = active_ms ? active_ms->slot[SLOT_SPECIAL_UP] : nullptr;
+                const Move* fsmash = active_ms ? active_ms->slot[SLOT_FSMASH] : nullptr;
+                const Move* dsmash = active_ms ? active_ms->slot[SLOT_DSMASH] : nullptr;
 
                 // Stun punish! (e.g. Filip after landing Insult, or Harue after Sonic Slash / shield break)
                 if(op_stunned && adx < 56 && ady < 28 && random_below(100) < 20 + skill / 2)
@@ -1769,7 +2071,7 @@ namespace battle
                     }
                 }
                 else if(up_b && up_b->charges_clone && !me.is_clone && me.hp > CLONE_HP_COST + 10 &&
-                        !f[team_of(self) == 0 ? 3 : 4].active && adx > 95 && random_below(1000) < 12)
+                        !f[team_of(self) == 0 ? 4 : 5].active && adx > 95 && random_below(1000) < 12)
                 {
                     in.up = true; in.special = true;
                 }
@@ -1796,7 +2098,7 @@ namespace battle
                 }
                 else if(ady < 32)
                 {
-                    const Move* jab_m = s.moves ? s.moves->slot[SLOT_JAB] : nullptr;
+                    const Move* jab_m = active_ms ? active_ms->slot[SLOT_JAB] : nullptr;
                     const int gun_range = (neut_b && neut_b->shot_frame >= 0) ? neut_b->shot.speed * neut_b->shot.life / FP : 0;
 
                     if((me.cooked_food > 0 || me.dain_bag_count > 0) && fsmash && fsmash->shoots_bag && adx < 155 && random_below(100) < 10 + skill / 8)
@@ -2175,6 +2477,7 @@ namespace battle
                         if(p.dain_bag_count >= 3 || p.dain_bag_dmg >= 16)      { p.cooked_food = 3; } // Steak (30 HP)
                         else if(p.dain_bag_count == 2 || p.dain_bag_dmg >= 8) { p.cooked_food = 2; } // Sausage (20 HP)
                         else                                                  { p.cooked_food = 1; } // Egg (10 HP)
+                        rescue_stored_katana(p);
                         p.dain_bag_count = 0;
                         p.dain_bag_dmg = 0;
                         p.cook_charge = 0;
@@ -2218,6 +2521,40 @@ namespace battle
                 }
             }
 
+            if(p.state == ST_ATTACK && p.move && p.move->charges_katana)
+            {
+                ++p.move_frame;
+                if(winner >= 0)
+                {
+                    p.move = nullptr;
+                    p.move_frame = 0;
+                    p.state = p.on_ground ? ST_IDLE : ST_AIR;
+                }
+                else if(!in.special_held)
+                {
+                    if(p.move_frame < 20 && p.move->alt)
+                    {
+                        const int mf = p.move_frame < 8 ? p.move_frame : 8;
+                        begin_move(p, p.move->alt, true);
+                        p.move_frame = mf;
+                        ev.swing = true;
+                        return;
+                    }
+                    else if(p.move->alt2)
+                    {
+                        begin_move(p, p.move->alt2, true);
+                        ev.swing = true;
+                        return;
+                    }
+                }
+                else
+                {
+                    if(p.on_ground) { p.vx = approach(p.vx, 0, s.friction); }
+                    integrate(p, false, false);
+                    return;
+                }
+            }
+
             if(p.state == ST_ATTACK)
             {
                 if(p.move) { floating = run_move(i); }
@@ -2235,12 +2572,13 @@ namespace battle
             if(free_state)
             {
                 bool started = false;
-                if(in.final_smash && s.final_smash_move && p.smash >= SMASH_MAX)
+                const Move* fs_m = (p.no_katana && s.alt_final_smash_move) ? s.alt_final_smash_move : s.final_smash_move;
+                if(in.final_smash && fs_m && p.smash >= SMASH_MAX)
                 {
                     p.smash = 0;
                     if(in.move != 0) { p.facing = in.move; }
-                    begin_move(p, s.final_smash_move, true);
-                    if(s.final_smash_move->hit_count > 0 || s.final_smash_move->drive.end > s.final_smash_move->drive.start || s.final_smash_move->shot_frame >= 0) { ev.swing = true; }
+                    begin_move(p, fs_m, true);
+                    if(fs_m->hit_count > 0 || fs_m->drive.end > fs_m->drive.start || fs_m->shot_frame >= 0) { ev.swing = true; }
                     ev.final_smash_start = true;
                     started = true;
                 }
@@ -2309,6 +2647,11 @@ namespace battle
                     wspd = wspd * 135 / 100;
                     accel = accel * 135 / 100;
                 }
+                if(s.has_katana_form && p.no_katana)
+                {
+                    wspd = wspd * 78 / 100;
+                    accel = accel * 78 / 100;
+                }
                 const int target = in.move * wspd;
                 if(target == 0 && p.on_ground) { accel = s.friction; }
                 p.vx = approach(p.vx, target, accel);
@@ -2332,7 +2675,7 @@ namespace battle
             }
 
             // ---- a downward dash (dair) that touched the ground ends: only the landing lag is left ----
-            if(p.state == ST_ATTACK && p.move && p.driving && p.on_ground && p.move->land_end > 0 && !p.land_fired)
+            if(p.state == ST_ATTACK && p.move && (p.driving || (p.move->leap_frame >= 0 && p.move_frame > p.move->leap_frame + 2)) && p.on_ground && p.move->land_end > 0 && !p.land_fired)
             {
                 p.land_fired = true;
                 p.drive_cut = true;
@@ -2353,12 +2696,14 @@ namespace battle
         bool try_start_move(Fighter& p, const Input& in)
         {
             const FighterStats& s = *p.stats;
-            if(!s.moves) { return false; }
+            const MoveSet* ms = (p.no_katana && s.alt_moves) ? s.alt_moves : s.moves;
+            if(!ms) { return false; }
 
             const int slot = pick_slot(in, p);
-            const Move* m = s.moves->slot[slot];
+            const Move* m = ms->slot[slot];
             if(!m) { return false; }
             const int p_idx = &p - f;
+            if(m->pickup_katana_frame >= 0 && !can_pickup_katana(p_idx)) { return false; }
             if(slot == SLOT_SPECIAL && m->summons_stove)
             {
                 if(has_active_stove(p_idx))
@@ -2502,6 +2847,17 @@ namespace battle
                     p.state = p.on_ground ? ST_WALK : ST_AIR;
                     ev.dash = true;
                     return false;
+                }
+            }
+
+            if(m.pickup_katana_frame >= 0 && t == m.pickup_katana_frame)
+            {
+                if(can_pickup_katana(i))
+                {
+                    p.no_katana = false;
+                    katanas[i].active = false;
+                    spawn_effect(FX_SPARK, p.x16, p.y16 - 14 * FP, 10);
+                    ev.absorb = true;
                 }
             }
 
@@ -2691,7 +3047,7 @@ namespace battle
         void spawn_water_clone(int owner)
         {
             const int team = team_of(owner);
-            const int slot = (team == 0) ? 3 : 4;
+            const int slot = (team == 0) ? 4 : 5;
             int src = foe_of(owner);
             if(f[src].is_clone && f[src].clone_of >= 0) { src = f[src].clone_of; }
             if(!f[src].active || !f[src].stats) { return; }
@@ -2735,7 +3091,7 @@ namespace battle
     public:
         void spawn_water_clone_from_net(int slot, int src, int facing, int hp)
         {
-            if(slot < 3 || slot >= MAX_FIGHTERS || src < 0 || src >= 3 || !f[src].active || !f[src].stats) { return; }
+            if(slot < 4 || slot >= MAX_FIGHTERS || src < 0 || src >= 4 || !f[src].active || !f[src].stats) { return; }
             const int team = team_of(slot);
             FighterStats& cs = clone_stats[team];
             cs = *f[src].stats;
@@ -2775,7 +3131,7 @@ namespace battle
         void spawn_har_clone(int owner)
         {
             const int team = team_of(owner);
-            const int slot = (team == 0) ? 3 : 4;
+            const int slot = (team == 0) ? 4 : 5;
             const bool use_waffle = (waffle_ref_stats != nullptr) && (random_below(2) == 0);
             const FighterStats* base_s = use_waffle ? waffle_ref_stats : f[owner].stats;
             if(!base_s) { return; }
@@ -2821,7 +3177,7 @@ namespace battle
             fs_combo_tick = 0;
             fs_combo_atk = atk_idx;
             fs_combo_vic = vic_idx;
-            fs_combo_clone = (team_of(atk_idx) == 0) ? 3 : 4;
+            fs_combo_clone = (team_of(atk_idx) == 0) ? 4 : 5;
 
             Fighter& atk = f[atk_idx];
             Fighter& vic = f[vic_idx];
@@ -3114,6 +3470,12 @@ namespace battle
         {
             Fighter& p = f[owner];
             Shot sh = shot;
+            if(sh.kind == PROJ_KATANA && sh.katana_owner < 0 && !p.is_clone)
+            {
+                sh.katana_owner = owner;
+                p.no_katana = true;
+                katanas[owner] = KatanaDrop();
+            }
             if(sh.weapon_scaled)
             {
                 sh.damage = scale_weapon_dmg(p, sh.damage);
@@ -3329,13 +3691,55 @@ namespace battle
                 }
 
                 pr.x16 += pr.vx;
+                const int old_y16 = pr.y16;
                 if(pr.shot.grav != 0 || pr.vy != 0)
                 {
                     pr.vy += pr.shot.grav;
                     pr.y16 += pr.vy;
                 }
                 ++pr.age;
-                if(--pr.life <= 0 || pr.x16 < -32 * FP || pr.x16 > (stage.length + 32) * FP) { pr.active = false; continue; }
+                --pr.life;
+                if(pr.shot.kind == PROJ_KATANA &&
+                   (pr.life <= 0 || pr.x16 < BODY_MARGIN * FP || pr.x16 > (stage.length - BODY_MARGIN) * FP))
+                {
+                    if(pr.shot.katana_owner >= 0)
+                    {
+                        drop_katana_to_ground(pr.shot.katana_owner, pr.x16, pr.y16, -sign_i(pr.vx) * fp(1.0));
+                    }
+                    pr.active = false;
+                    continue;
+                }
+                if(pr.life <= 0 || pr.x16 < -32 * FP || pr.x16 > (stage.length + 32) * FP) { pr.active = false; continue; }
+
+                if(pr.shot.kind == PROJ_KATANA && pr.vy > 0)
+                {
+                    int best_y16 = stage.ground_y * FP;
+                    bool landed_k = pr.y16 >= best_y16;
+                    const int kx = pr.x16 / FP;
+                    for(int pl_i = 0; pl_i < stage.platform_count; ++pl_i)
+                    {
+                        const Platform& pl = stage.platforms[pl_i];
+                        const int top16 = pl.y * FP;
+                        if(kx >= pl.x && kx <= pl.x + pl.w && old_y16 <= top16 + 4 * FP &&
+                           pr.y16 >= top16 && (!landed_k || top16 < best_y16))
+                        {
+                            landed_k = true;
+                            best_y16 = top16;
+                        }
+                    }
+                    if(landed_k)
+                    {
+                        if(pr.shot.katana_owner >= 0)
+                        {
+                            drop_katana_to_ground(pr.shot.katana_owner, pr.x16, best_y16, 0);
+                            katanas[pr.shot.katana_owner].falling = false;
+                            katanas[pr.shot.katana_owner].vx = 0;
+                            katanas[pr.shot.katana_owner].vy = 0;
+                        }
+                        pr.active = false;
+                        continue;
+                    }
+                }
 
                 if(pr.shot.grav != 0 && pr.vy > 0 && pr.y16 >= stage.ground_y * FP)
                 {
@@ -3359,6 +3763,10 @@ namespace battle
                         const Rect bl_box{ bl.x + bl.w / 2, bl.y + BLOCK_H / 2, bl.w, BLOCK_H };
                         if(overlaps(box, bl_box))
                         {
+                            if(sh.kind == PROJ_KATANA && sh.katana_owner >= 0)
+                            {
+                                drop_katana_to_ground(sh.katana_owner, pr.x16, pr.y16, -sign_i(pr.vx) * fp(1.2));
+                            }
                             if(sh.boom > 0) { spawn_boom(pr.owner, pr.x16, pr.y16, sh.boom); }
                             bl.hp -= sh.damage > 1 ? sh.damage : 1;
                             spawn_effect(bl.hp <= 0 ? FX_DUST : FX_SPARK, pr.x16, pr.y16, 10);
@@ -3451,6 +3859,47 @@ namespace battle
                         int dir = sign_i(pr.vx);
                         if(dir == 0) { dir = sign_i(target.x16 - pr.x16); }
                         if(dir == 0) { dir = f[pr.owner].facing; }
+
+                        if(sh.kind == PROJ_KATANA)
+                        {
+                            if(target.state == ST_SHIELD)
+                            {
+                                ev.blocked = true;
+                                spawn_effect(FX_SPARK, pr.x16, pr.y16, 8);
+                                if(sh.katana_owner >= 0)
+                                {
+                                    drop_katana_to_ground(sh.katana_owner, pr.x16, pr.y16, -sign_i(pr.vx) * fp(1.6));
+                                }
+                                pr.active = false;
+                                break;
+                            }
+                            hit(target, sh.damage, sh.kb_x, sh.kb_y, sh.hitstun, dir, pr.x16, pr.y16,
+                                sh.friendly_fire ? nullptr : &f[pr.owner], sh.no_flinch);
+                            if(sh.katana_owner >= 0 && sh.katana_owner < MAX_FIGHTERS)
+                            {
+                                if(!target.is_clone && target.state != ST_KO)
+                                {
+                                    KatanaDrop& kd = katanas[sh.katana_owner];
+                                    kd = KatanaDrop();
+                                    kd.active = true;
+                                    kd.owner = sh.katana_owner;
+                                    kd.stuck_on = ti;
+                                    kd.facing = (dir != 0) ? dir : 1;
+                                    int ry = (pr.y16 - target.y16) / FP;
+                                    if(ry > -4) { ry = -4; }
+                                    if(ry < -(target.stats->body_h - 4)) { ry = -(target.stats->body_h - 4); }
+                                    kd.rel_y = ry;
+                                    kd.bleed_timer = 0;
+                                    kd.stick_timer = 240 + random_below(150);
+                                }
+                                else
+                                {
+                                    drop_katana_to_ground(sh.katana_owner, pr.x16, pr.y16, -sign_i(pr.vx) * fp(1.2));
+                                }
+                            }
+                            pr.active = false;
+                            break;
+                        }
 
                         if(sh.final_smash != FS_NONE && !target.is_clone)
                         {
@@ -3586,7 +4035,7 @@ namespace battle
                     if(victim.hp <= applied_dmg) { applied_dmg = victim.hp > 1 ? victim.hp - 1 : 0; }
                 }
 
-                hit(victim, applied_dmg, kb_x, kb_y, ph.box.hitstun, ph.dir, ph.sx16, ph.sy16, fs_id != FS_NONE ? nullptr : &attacker);
+                hit(victim, applied_dmg, kb_x, kb_y, ph.box.hitstun, ph.dir, ph.sx16, ph.sy16, fs_id != FS_NONE ? nullptr : &attacker, false, ph.box.ignore_shield);
                 if(ph.box.weapon_scaled && fs_id == FS_NONE) { use_weapon_durability(attacker); }
                 if(ph.box.delayed_boom_dmg > 0 && attacker.har_power_timer > 0 && victim.hp > 0)
                 {
@@ -3828,9 +4277,9 @@ namespace battle
         }
 
         void hit(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, int sx16, int sy16,
-                 Fighter* attacker = nullptr, bool no_flinch = false)
+                 Fighter* attacker = nullptr, bool no_flinch = false, bool ignore_shield = false)
         {
-            hurt(t, damage, kb_x, kb_y, stun, dir, attacker, no_flinch);
+            hurt(t, damage, kb_x, kb_y, stun, dir, attacker, no_flinch, ignore_shield);
             spawn_effect(FX_SPARK, sx16, sy16, 10);
         }
 
@@ -3847,7 +4296,7 @@ namespace battle
         }
 
         // Damage goes through the defenses. A shield removes a LOT of it, but the boost fades as the shield drains.
-        void hurt(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, Fighter* attacker = nullptr, bool no_flinch = false)
+        void hurt(Fighter& t, int damage, int kb_x, int kb_y, int stun, int dir, Fighter* attacker = nullptr, bool no_flinch = false, bool ignore_shield = false)
         {
             if(t.state == ST_ATTACK && t.move && t.move->final_smash != FS_NONE) { return; }
             const FighterStats& s = *t.stats;
@@ -3878,7 +4327,7 @@ namespace battle
                 return;
             }
             int reduction = s.defense + t.def_buff_amount;
-            const bool guarding = t.state == ST_SHIELD;
+            const bool guarding = (t.state == ST_SHIELD) && !ignore_shield;
             if(guarding) { reduction += SHIELD_MAX_REDUCTION * t.shield / SHIELD_MAX; }
             if(reduction > 95) { reduction = 95; }
 
@@ -3911,6 +4360,7 @@ namespace battle
             if(t.hp <= 0)
             {
                 t.hp = 0;
+                rescue_stored_katana(t);
                 cancel_move(t);
                 t.has_stored = false;
                 t.state = ST_KO;
@@ -3950,7 +4400,16 @@ namespace battle
             {
                 if (dealt >= 10){ ev.hitsmash = true;} else {ev.hit = true;}
                 if(attacker && attacker->stats->electric_hits) { ev.electric = (dealt >= 10) ? 3 : ((dealt >= 6) ? 2 : 1); }
-                if (dealt >= 3 || damage == 0) {cancel_move(t);}                            // being hit interrupts whatever you were doing
+                if (dealt >= 3 || damage == 0)
+                {
+                    if(t.has_stored && t.stored.kind == PROJ_KATANA &&
+                       ((t.move && (t.move->flags & MF_ORBIT_HELD)) ||
+                        !t.stats || !t.stats->moves || !t.stats->moves->slot[SLOT_SPECIAL_DOWN] || !t.stats->moves->slot[SLOT_SPECIAL_DOWN]->alt))
+                    {
+                        rescue_stored_katana(t);
+                    }
+                    cancel_move(t);
+                }
                 t.state = ST_HURT;
                 t.timer = stun > 0 ? stun : HURT_FRAMES;
                 launch(t, kb_x, kb_y, dir);

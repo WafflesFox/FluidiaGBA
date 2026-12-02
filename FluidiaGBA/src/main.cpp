@@ -1,4 +1,4 @@
-#define GAME_VER "0.6.2a"
+#define GAME_VER "0.6.3a"
 #include "bn_core.h"
 #include "bn_color.h"
 #include "bn_bg_palettes.h"
@@ -37,6 +37,7 @@
 #include "bn_sprite_items_harueslice_sword.h"
 #include "bn_sprite_items_dain.h"
 #include "bn_sprite_items_rodgey.h"
+#include "bn_sprite_items_katana.h"
 
 #include "bn_blending.h"
 #include "bn_sprite_items_ow_shadow.h"
@@ -73,6 +74,8 @@
 #include "bn_affine_bg_items_battle_top_wood_wide.h"
 #include "bn_affine_bg_items_demo_battle_top_wood.h"
 #include "bn_regular_bg_items_battle_backdrop_16.h"
+#include "bn_regular_bg_items_test_bg.h"
+#include "bn_regular_bg_items_test_bg2.h"
 
 #include "game_common.h"
 #include "game_debug_hud.h"

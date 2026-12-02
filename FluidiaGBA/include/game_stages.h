@@ -23,8 +23,8 @@ namespace
 
     constexpr battle::StageDef world_stage =
     {
-        { 600, 128, world_platforms, 2, 0, 0 },
-        { { &bn::regular_bg_items::battle_backdrop_16, 50 }, { &bn::regular_bg_items::layer_4_forest, 100, true } }, 2,
+        { 480, 128, world_platforms, 2, 0, 0 },
+        { { &bn::regular_bg_items::test_bg2, 50 }, { &bn::regular_bg_items::test_bg, 100, true } }, 2,
         nullptr, nullptr,                                  // floor/platform art: default grass + wood
         &bn::affine_bg_items::battle_top_grass, true, 1, 300, 96, 120,
     };

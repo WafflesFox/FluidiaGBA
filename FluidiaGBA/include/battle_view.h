@@ -95,7 +95,7 @@ namespace battle
                 hp_back.set_visible(false);
                 hp_fill.set_visible(false);
             }
-            else if(opponent) { text.set_right_alignment(); text.generate(112, -72, label, name); }
+            else if(opponent) { text.set_right_alignment(); text.generate(112, -72 + hud_dy, label, name); }
             else              { text.set_left_alignment();  text.generate(-112, -72 + hud_dy, label, name); }
             text.set_center_alignment();
 

@@ -123,7 +123,7 @@
                 v.hp_text.clear();
                 char number[8];
                 format_int(f.hp, number);
-                if(v.on_right) { text.set_right_alignment(); text.generate(72, -58, number, v.hp_text); }
+                if(v.on_right) { text.set_right_alignment(); text.generate(72, -58 + v.hud_dy, number, v.hp_text); }
                 else           { text.set_left_alignment();  text.generate(-72, -58 + v.hud_dy, number, v.hp_text); }
                 text.set_center_alignment();
             }
@@ -151,7 +151,7 @@
                     buf[pos++] = char('0' + f.weapon_dur % 10);
                 }
                 buf[pos] = 0;
-                if(v.on_right) { text.set_right_alignment(); text.generate(112, -46, buf, v.craft_text); }
+                if(v.on_right) { text.set_right_alignment(); text.generate(112, -46 + v.hud_dy, buf, v.craft_text); }
                 else           { text.set_left_alignment();  text.generate(-112, -46 + v.hud_dy, buf, v.craft_text); }
                 text.set_center_alignment();
             }
@@ -191,6 +191,12 @@
                     const int pulse = _fight.frame % 8;
                     const int tri = pulse < 4 ? pulse : 8 - pulse;
                     v.pal->set_fade(bn::color(6, 22, 31), bn::fixed(0.30) + bn::fixed(tri) * bn::fixed(0.11));
+                }
+                else if(f.state == ST_ATTACK && f.move && f.move->charges_katana && f.move_frame >= 20)
+                {
+                    const int pulse = _fight.frame % 10;
+                    const int tri = pulse < 5 ? pulse : 10 - pulse;
+                    v.pal->set_fade(bn::color(6, 22, 31), bn::fixed(0.25) + bn::fixed(tri) * bn::fixed(0.09));
                 }
                 else if(v.tint_mode == 1)
                 {
@@ -275,28 +281,41 @@
             }
             else { v.jet.reset(); }
 
-            // Harue sword / Dain frying pan 64x64 overlay
+            // Harue sword / Dain frying pan / Rodgey katana 64x64 overlay
             int sword_idx = -1;
             int blue_idx = -1;
+            int sword_rot = 0;
             bool sword_left = (f.facing < 0);
             const bn::sprite_item* wanted_sword = nullptr;
             if(move)
             {
-                bool spin_left_half = false;
-                const int hstep = har_slash_step(move->anim, f.move_frame, spin_left_half);
-                const int pstep = dain_pan_step(move->anim, f.move_frame, spin_left_half);
+                bool h_left = false;
+                bool p_left = false;
+                bool r_left = false;
+                bool rod_stab = false;
+                int rod_rot = 0;
+                const int hstep = har_slash_step(move->anim, f.move_frame, h_left);
+                const int pstep = (hstep < 0) ? dain_pan_step(move->anim, f.move_frame, p_left) : -1;
+                const int rstep = (hstep < 0 && pstep < 0 && !f.no_katana) ? rodgey_katana_step(move->anim, f.move_frame, rod_stab, r_left, rod_rot) : -1;
                 if(hstep >= 0)
                 {
                     wanted_sword = &bn::sprite_items::harueslice_sword;
-                    sword_left = (move->anim == ANIM_HAR_SPIN) ? spin_left_half : (f.facing < 0);
+                    sword_left = (move->anim == ANIM_HAR_SPIN) ? h_left : (f.facing < 0);
                     sword_idx = hstep;
                     blue_idx = 2 - hstep;
                 }
                 else if(pstep >= 0)
                 {
                     wanted_sword = &bn::sprite_items::fryingpant;
-                    sword_left = (move->anim == ANIM_DAIN_SPIN || move->anim == ANIM_DAIN_DSMASH) ? spin_left_half : (f.facing < 0);
+                    sword_left = (move->anim == ANIM_DAIN_SPIN || move->anim == ANIM_DAIN_DSMASH) ? p_left : (f.facing < 0);
                     sword_idx = pstep;
+                }
+                else if(rstep >= 0)
+                {
+                    wanted_sword = &bn::sprite_items::katana;
+                    sword_left = (move->anim == ANIM_RODGEY_K_DSMASH) ? r_left : (f.facing < 0);
+                    sword_idx = rod_stab ? rodgey_sword_stab[rstep] : rodgey_sword_swing[rstep];
+                    sword_rot = rod_rot;
                 }
                 else
                 {
@@ -306,22 +325,53 @@
                     else if(phold >= 0) { wanted_sword = &bn::sprite_items::fryingpant; sword_idx = phold; if(move->anim == ANIM_DAIN_DSMASH) { sword_left = true; } }
                 }
             }
+            int sword_z = -4;
+            bool sword_vis = true;
+            bool sword_back = false;
+            bool sword_vflip = false;
+            if(sword_idx < 0 && f.stats->has_katana_form && !f.no_katana && f.state != ST_KO &&
+               !(move && move->anim == ANIM_RODGEY_K_THROW_END))
+            {
+                wanted_sword = &bn::sprite_items::katana;
+                sword_idx = 0;
+                sword_left = (f.facing > 0);
+                sword_vflip = false;
+                sword_rot = 0;
+                sword_z = v.sprite.z_order() + 1;
+                sword_vis = v.sprite.visible();
+                sword_back = true;
+            }
             if(sword_idx >= 0 && wanted_sword)
             {
-                if(v.sword_item != wanted_sword)
+                if(v.sword_item != wanted_sword || (sword_rot == 0 && v.sword_mat))
                 {
                     v.sword.reset();
+                    v.sword_mat.reset();
                     v.sword_item = wanted_sword;
                 }
                 if(!v.sword)
                 {
                     v.sword = wanted_sword->create_sprite(0, 0, sword_idx);
                     v.sword->set_bg_priority(0);
-                    v.sword->set_z_order(-4);
                 }
+                v.sword->set_z_order(sword_z);
+                v.sword->set_visible(sword_vis);
                 v.sword->set_tiles(wanted_sword->tiles_item(), sword_idx);
-                v.sword->set_position(bn::fixed(fx) - cam, fy - SPRITE_FEET - 80);
-                v.sword->set_horizontal_flip(sword_left);
+                v.sword->set_position(bn::fixed(fx + (sword_back ? (f.facing > 0 ? 11 : -11) : 0)) - cam, fy - SPRITE_FEET + (sword_back ? 4 : 0) - 80);
+                if(sword_rot != 0)
+                {
+                    if(!v.sword_mat) { v.sword_mat = bn::sprite_affine_mat_ptr::create(); }
+                    v.sword_mat->set_rotation_angle(sword_rot);
+                    v.sword_mat->set_horizontal_flip(false);
+                    v.sword_mat->set_vertical_flip(sword_left);
+                    v.sword->set_affine_mat(*v.sword_mat);
+                    v.sword->set_double_size_mode(bn::sprite_double_size_mode::ENABLED);
+                }
+                else
+                {
+                    v.sword->set_horizontal_flip(sword_left);
+                    v.sword->set_vertical_flip(sword_vflip);
+                }
 
                 if(blue_idx >= 0)
                 {
