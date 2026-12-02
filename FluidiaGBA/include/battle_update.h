@@ -359,7 +359,7 @@
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
                         _phase = PH_RESULT;
-                        _timer = (_replay_mode == RP_NONE && _rep_rec.can_highlight()) ? 140 : RESULT_FRAMES;
+                        _timer = RESULT_FRAMES;
                     }
                     break;
                 }
@@ -400,7 +400,7 @@
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
                         _phase = PH_RESULT;
-                        _timer = (_replay_mode == RP_NONE && _rep_rec.can_highlight()) ? 140 : RESULT_FRAMES;
+                        _timer = RESULT_FRAMES;
                     }
                     else
                     {
@@ -466,7 +466,8 @@
 
                     if(t == (knockout ? KO_BANNER : 0)) { show_banner(text, _result > 0 ? "GAME!" : "GAY!"); }
 
-                    if(--_timer <= 0)
+                    const bool do_hl = (_replay_mode == RP_NONE && !_debug_ended_early && _rep_rec.can_highlight());
+                    if(--_timer <= (do_hl ? 60 : 0))
                     {
                         _ko_bg.reset();
                         set_ko_overlay_hidden(false);
@@ -476,7 +477,7 @@
                         make_blocks();
                         _wipe = WIPE_DISTANCE;
                         move_blocks();
-                        if(_replay_mode == RP_NONE && !_debug_ended_early && _rep_rec.can_highlight())
+                        if(do_hl)
                         {
                             if(_net) { _net->in_battle = false; _net = nullptr; }
                             _phase = PH_HL_WIPE_IN;
