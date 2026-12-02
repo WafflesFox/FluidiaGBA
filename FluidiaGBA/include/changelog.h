@@ -5,6 +5,7 @@ namespace phone
 {
     constexpr const char* changelog_entries[] =
     {
+        "0.6.5a: Added a Highlight and Savable Reply feature!",
         "0.6.3a: Added RODGEY as a fighter!.",
         "0.6.2a: FluidiaGBA now has its own original OST, made with Signal MIDI!",
         "0.6.1a: Added dynamic lighting system and Day Night cycle.",

@@ -30,6 +30,7 @@
 
 #include "phone_logic.h"
 #include "changelog.h"
+#include "battle_replay.h"
 
 namespace phone
 {
@@ -67,7 +68,7 @@ namespace phone
     constexpr int LOG_LINES = 6;
     constexpr int LOG_MAX   = 64;
 
-    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_DEBUG_BTL };
+    enum App { APP_HOME, APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_REPLAYS, APP_DEBUG_BTL };
 
     struct DebugBattleConfig
     {
@@ -87,20 +88,27 @@ namespace phone
         int stage = 0;
     };
 
-    constexpr int BASE_APP_COUNT = 6;
-    constexpr int DEBUG_APP_COUNT = 7;
-    constexpr int APP_IDS[DEBUG_APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_DEBUG_BTL };
-    constexpr const char* APP_NAMES[DEBUG_APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock", "Fight" };
+    struct ReplayLaunch
+    {
+        bool requested = false;
+        int slot = 0;
+        bool highlight_only = false;
+    };
+
+    constexpr int BASE_APP_COUNT = 7;
+    constexpr int DEBUG_APP_COUNT = 8;
+    constexpr int APP_IDS[DEBUG_APP_COUNT] = { APP_CALC, APP_FLAPPY, APP_LOG, APP_STOPWATCH, APP_SETTINGS, APP_CLOCK, APP_REPLAYS, APP_DEBUG_BTL };
+    constexpr const char* APP_NAMES[DEBUG_APP_COUNT] = { "Calc", "Bird", "Log", "Timer", "Opts", "Clock", "Replay", "Fight" };
 
     inline int home_x(int i, bool debug_on)
     {
-        if(!debug_on) { return (i % 3 - 1) * 68; }
         if(i < 4)     { return -84 + i * 56; }
-        return -56 + (i - 4) * 56;
+        if(!debug_on) { return -56 + (i - 4) * 56; }
+        return -84 + (i - 4) * 56;
     }
     inline int home_y(int i, bool debug_on)
     {
-        if(!debug_on) { return -20 + (i / 3) * 50; }
+        (void)debug_on;
         return i < 4 ? -20 : 30;
     }
 
@@ -118,6 +126,14 @@ namespace phone
             return true;
         }
 
+        bool consume_replay_launch(ReplayLaunch& out)
+        {
+            if(!rep_launch.requested) { return false; }
+            out = rep_launch;
+            rep_launch.requested = false;
+            return true;
+        }
+
         void open(bn::sprite_text_generator& text, bool debug_mode = false, GameClock* game_clock = nullptr,
                   const DebugBattleConfig* battle_cfg = nullptr)
         {
@@ -126,6 +142,7 @@ namespace phone
             clock = game_clock;
             dbg_btl_cfg = battle_cfg;
             btl_launch.requested = false;
+            rep_launch.requested = false;
             shown_clock_min = -1;
             if(!debug_enabled)
             {
@@ -149,6 +166,7 @@ namespace phone
                 case APP_STOPWATCH: update_stopwatch(text); break;
                 case APP_SETTINGS:  update_settings(text);  break;
                 case APP_CLOCK:     update_clock(text);     break;
+                case APP_REPLAYS:   update_replays(text);   break;
                 case APP_DEBUG_BTL: update_debug_btl(text); break;
                 default:            update_home(text);      break;
             }
@@ -166,7 +184,7 @@ namespace phone
         bn::fixed wall_cam = 0;
         bn::fixed wall_step = 0.2;
 
-        bn::vector<bn::sprite_ptr, 80> ui;
+        bn::vector<bn::sprite_ptr, 96> ui;
         bn::vector<bn::sprite_ptr, 96> display;
         bn::optional<bn::sprite_ptr> cursor;
 
@@ -182,6 +200,9 @@ namespace phone
         const DebugBattleConfig* dbg_btl_cfg = nullptr;
         DebugBattleLaunch btl_launch;
         int dbg_btl_row = 0;
+        ReplayLaunch rep_launch;
+        int rep_slot = 0;
+        int rep_act = 0;
         int shown_clock_min = -1;
         int settings_sel = 0;
         int shown_tenths = -1;
@@ -271,6 +292,7 @@ namespace phone
             else
             {
                 cursor->set_position(bn::fixed(x), bn::fixed(y));
+                cursor->set_visible(true);
             }
         }
 
@@ -306,7 +328,7 @@ namespace phone
                     : (APP_IDS[i] == APP_DEBUG_BTL)
                         ? bn::sprite_items::hit_spark.create_sprite(bn::fixed(hx), bn::fixed(hy), 1)
                         : bn::sprite_items::phone_icons.create_sprite(bn::fixed(hx), bn::fixed(hy),
-                                                                      APP_IDS[i] == APP_CLOCK ? 3 : i);
+                                                                      (APP_IDS[i] == APP_CLOCK || APP_IDS[i] == APP_REPLAYS) ? 3 : i);
                 icon.set_bg_priority(0);
                 icon.set_z_order(0);
                 ui.push_back(icon);
@@ -340,6 +362,7 @@ namespace phone
                 case APP_STOPWATCH:  open_stopwatch(text);  break;
                 case APP_SETTINGS:   open_settings(text);   break;
                 case APP_CLOCK:      open_clock(text);      break;
+                case APP_REPLAYS:    open_replays(text);    break;
                 case APP_DEBUG_BTL:  open_debug_btl(text);  break;
                 default:                                    break;
             }
@@ -351,21 +374,11 @@ namespace phone
 
             const int cnt = debug_enabled ? DEBUG_APP_COUNT : BASE_APP_COUNT;
             int next = home_sel;
-            if(!debug_enabled)
-            {
-                if(bn::keypad::left_pressed() && home_sel % 3 > 0)                                      { next = home_sel - 1; }
-                else if(bn::keypad::right_pressed() && home_sel % 3 < 2 && home_sel + 1 < cnt)         { next = home_sel + 1; }
-                else if(bn::keypad::up_pressed() && home_sel >= 3)                                      { next = home_sel - 3; }
-                else if(bn::keypad::down_pressed() && home_sel + 3 < cnt)                               { next = home_sel + 3; }
-            }
-            else
-            {
-                const bool r0 = home_sel < 4;
-                if(bn::keypad::left_pressed() && (r0 ? home_sel > 0 : home_sel > 4))                     { next = home_sel - 1; }
-                else if(bn::keypad::right_pressed() && (r0 ? home_sel < 3 : home_sel < cnt - 1))        { next = home_sel + 1; }
-                else if(bn::keypad::up_pressed() && !r0)                                                { next = home_sel - 4; }
-                else if(bn::keypad::down_pressed() && r0)                                               { next = (home_sel + 4 < cnt) ? home_sel + 4 : cnt - 1; }
-            }
+            const bool r0 = home_sel < 4;
+            if(bn::keypad::left_pressed() && (r0 ? home_sel > 0 : home_sel > 4))                     { next = home_sel - 1; }
+            else if(bn::keypad::right_pressed() && (r0 ? home_sel < 3 : home_sel < cnt - 1))        { next = home_sel + 1; }
+            else if(bn::keypad::up_pressed() && !r0)                                                { next = home_sel - 4; }
+            else if(bn::keypad::down_pressed() && r0)                                               { next = (home_sel + 4 < cnt) ? home_sel + 4 : cnt - 1; }
 
             if(next != home_sel)
             {
@@ -596,6 +609,110 @@ namespace phone
             else if(bn::keypad::b_pressed())
             {
                 go_home(text);
+            }
+        }
+
+        // ---------------------------------------------------------------- REPLAYS
+
+        void open_replays(bn::sprite_text_generator& text)
+        {
+            app = APP_REPLAYS;
+            clear_screen();
+            rep_slot = 0;
+            rep_act = 0;
+            text.generate(SCREEN_CX, -62, "REPLAYS", ui);
+            text.generate(SCREEN_CX,  66, "L/R:MODE  A:RUN  B:BACK", ui);
+            style_text_sprites(ui);
+            refresh_replays(text);
+        }
+
+        void refresh_replays(bn::sprite_text_generator& text)
+        {
+            display.clear();
+            const int fc = dbg_btl_cfg ? dbg_btl_cfg->fighter_count : 0;
+            bool any_valid = false;
+            for(int sl = 0; sl < battle::REPLAY_SLOT_COUNT; ++sl)
+            {
+                battle::ReplayHeader hdr;
+                char buf[34];
+                int pos = 0;
+                buf[pos++] = (sl == rep_slot) ? '>' : ' ';
+                buf[pos++] = char('1' + sl);
+                buf[pos++] = ':';
+                buf[pos++] = ' ';
+                const bool ok = battle::load_replay_header(sl, hdr) && dbg_btl_cfg &&
+                                hdr.p1_idx >= 0 && hdr.p1_idx < fc &&
+                                hdr.foe_idx >= 0 && hdr.foe_idx < fc;
+                if(ok)
+                {
+                    if(sl == rep_slot) { any_valid = true; }
+                    const char* n1 = dbg_btl_cfg->fighter_names[hdr.p1_idx];
+                    const char* n2 = dbg_btl_cfg->fighter_names[hdr.foe_idx];
+                    for(int k = 0; n1[k] && pos < 13; ++k) { buf[pos++] = n1[k]; }
+                    const char* vs = " vs ";
+                    for(int k = 0; vs[k] && pos < 19; ++k) { buf[pos++] = vs[k]; }
+                    for(int k = 0; n2[k] && pos < 30; ++k) { buf[pos++] = n2[k]; }
+                }
+                else
+                {
+                    const char* em = "EMPTY";
+                    for(int k = 0; em[k]; ++k) { buf[pos++] = em[k]; }
+                }
+                buf[pos] = 0;
+                text.set_left_alignment();
+                text.generate(-106, -30 + sl * 20, buf, display);
+            }
+            text.set_center_alignment();
+            static constexpr const char* act_labels[3] = { "< FULL MATCH >", "< HIGHLIGHT >", "< DELETE >" };
+            text.generate(SCREEN_CX, 38, any_valid ? act_labels[rep_act] : "NO REPLAY", display);
+            style_text_sprites(display);
+            place_cursor(0, -30 + rep_slot * 20);
+            if(cursor) { cursor->set_visible(false); }
+        }
+
+        void update_replays(bn::sprite_text_generator& text)
+        {
+            if(bn::keypad::b_pressed()) { go_home(text); return; }
+            if(bn::keypad::up_pressed())
+            {
+                rep_slot = (rep_slot + battle::REPLAY_SLOT_COUNT - 1) % battle::REPLAY_SLOT_COUNT;
+                refresh_replays(text);
+                return;
+            }
+            if(bn::keypad::down_pressed())
+            {
+                rep_slot = (rep_slot + 1) % battle::REPLAY_SLOT_COUNT;
+                refresh_replays(text);
+                return;
+            }
+            if(bn::keypad::left_pressed())
+            {
+                rep_act = (rep_act + 2) % 3;
+                refresh_replays(text);
+                return;
+            }
+            if(bn::keypad::right_pressed())
+            {
+                rep_act = (rep_act + 1) % 3;
+                refresh_replays(text);
+                return;
+            }
+            if(bn::keypad::a_pressed())
+            {
+                battle::ReplayHeader hdr;
+                if(!battle::load_replay_header(rep_slot, hdr)) { return; }
+                if(rep_act == 2)
+                {
+                    battle::erase_replay_slot(rep_slot);
+                    refresh_replays(text);
+                }
+                else
+                {
+                    rep_launch.requested = true;
+                    rep_launch.slot = rep_slot;
+                    rep_launch.highlight_only = (rep_act == 1);
+                    close();
+                }
             }
         }
 

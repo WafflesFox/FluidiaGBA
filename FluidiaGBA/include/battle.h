@@ -93,6 +93,7 @@
 #include "battle_anim.h"
 #include "battle_helpers.h"
 #include "battle_view.h"
+#include "battle_replay.h"
 
 
 namespace battle
@@ -119,7 +120,13 @@ namespace battle
 
         // +1 = the player won, -1 = the player lost (read it after active() turns false)
         int result() const { return _result; }
-        bool in_result() const { return _phase == PH_RESULT || _phase == PH_CLOSING; }
+        bool in_result() const
+        {
+            return _phase == PH_RESULT || _phase == PH_CLOSING ||
+                   _phase == PH_HL_WIPE_IN || _phase == PH_HL_PREP ||
+                   _phase == PH_HL_WIPE_OUT || _phase == PH_SAVE_PROMPT;
+        }
+        bool in_replay() const { return _replay_mode != RP_NONE; }
 
         // 0 = normal, 1 = winning (enemy < 30% HP), 2 = losing (player < 30% HP)
         int music_mood() const
@@ -144,7 +151,62 @@ namespace battle
             if(foe.active && foe.hp > 0 && (foe.hp * 100) < (foe.stats->max_hp * 30)) { return 1; }
             return 0;
         }
-        void set_cpu_skill(int skill) { _fight.debug_ai_skill = skill; }
+        void set_cpu_skill(int skill) { _fight.debug_ai_skill = skill; _rec_cpu_skill = skill; }
+        void set_replay_catalog(const FighterDef* const* fighters, int f_count, const StageDef* const* stages, int s_count)
+        {
+            _cat_fighters = fighters; _cat_fighter_count = f_count;
+            _cat_stages = stages; _cat_stage_count = s_count;
+        }
+        bool start_replay(int slot, bool highlight_only, bn::ivector<bn::sprite_ptr>& covering_blocks,
+                          bn::sprite_text_generator& text, const FighterDef* waffle_ref = nullptr)
+        {
+            (void)text;
+            if(!load_replay_slot(slot, _rep_rec.data)) { return false; }
+            const ReplayHeader& h = _rep_rec.data.header;
+            if(!_cat_fighters || !_cat_stages || h.p1_idx < 0 || h.p1_idx >= _cat_fighter_count ||
+               h.foe_idx < 0 || h.foe_idx >= _cat_fighter_count || h.stage_idx < 0 || h.stage_idx >= _cat_stage_count)
+            {
+                return false;
+            }
+            const FighterDef* p1_d = _cat_fighters[h.p1_idx];
+            const FighterDef* f1_d = _cat_fighters[h.foe_idx];
+            const FighterDef* al_d = (h.partner_idx >= 0 && h.partner_idx < _cat_fighter_count) ? _cat_fighters[h.partner_idx] : nullptr;
+            const FighterDef* f2_d = (h.foe2_idx >= 0 && h.foe2_idx < _cat_fighter_count) ? _cat_fighters[h.foe2_idx] : nullptr;
+            const StageDef& st_d = *_cat_stages[h.stage_idx];
+            _stage = &st_d; _player = p1_d; _enemy = f1_d; _partner = al_d; _enemy_partner = f2_d;
+            _bystander_item = nullptr;
+            _waffle_def = waffle_ref ? waffle_ref : p1_d;
+            _net = nullptr; _local_idx = 0; _debug_enabled = false;
+            _tod = h.tod;
+            init_net_sync_buffers();
+            Buff b; b.phys_pct = h.buff_phys; b.magic_pct = h.buff_magic; b.speed_pct = h.buff_speed; b.jump_pct = h.buff_jump; b.defense = h.buff_def;
+            _player_stats = with_buff(p1_d->stats, b);
+            _enemy_stats = f1_d->stats;
+            if(f2_d) { _enemy_partner_stats = f2_d->stats; }
+            if(al_d && !f2_d && h.net_mode == 0) { _enemy_stats.max_hp *= 2; }
+            _result = 0; events = 0; _fs_hit_slow = 0;
+            for(bn::sprite_ptr& block : covering_blocks) { _blocks.push_back(block); }
+            covering_blocks.clear();
+            _wipe = 0; move_blocks();
+            _fight.start(st_d.geom, _player_stats, _enemy_stats, h.seed,
+                         al_d ? &al_d->stats : nullptr, f2_d ? &_enemy_partner_stats : nullptr);
+            _fight.waffle_ref_stats = _waffle_def ? &_waffle_def->stats : nullptr;
+            _fight.net_client = false;
+            _fight.defer_combo = (h.net_mode == 0);
+            _fight.debug_ai_skill = h.cpu_skill;
+            _rep_play.reset();
+            _rep_prev_h[0] = h.init_h0;
+            _rep_prev_h[1] = 0;
+            _replay_mode = RP_PLAY_SAVED;
+            _hl_only_saved = highlight_only;
+            _hl_frames_left = highlight_only ? int(h.highlight_frames) : -1;
+            if(highlight_only && h.highlight_start > 0)
+            {
+                fast_forward_replay(h.highlight_start);
+            }
+            _phase = PH_SETUP;
+            return true;
+        }
         void set_options(bool use_3d, bool use_tint, int tod = 0) { _use_3d = use_3d; _use_tint = use_tint; _tod = tod; }
         void start(const FighterDef& player, const FighterDef& enemy, const StageDef& stage,
                    bn::ivector<bn::sprite_ptr>& covering_blocks, bn::sprite_text_generator& text, unsigned seed,
@@ -182,6 +244,27 @@ namespace battle
             _fight.waffle_ref_stats = _waffle_def ? &_waffle_def->stats : nullptr;
             _fight.net_client = false;      // lockstep: every console simulates everything, identically
             _fight.defer_combo = (_net == nullptr);     // offline fights only
+            _replay_mode = RP_NONE;
+            _hl_only_saved = false;
+            _hl_frames_left = -1;
+            _debug_ended_early = false;
+            _rep_prev_h[0] = _rep_prev_h[1] = 0;
+            _rec_cpu_skill = -1;
+            auto find_f = [&](const FighterDef* fd) -> int
+            {
+                if(!fd || !_cat_fighters) { return -1; }
+                for(int k = 0; k < _cat_fighter_count; ++k) { if(_cat_fighters[k] == fd) { return k; } }
+                return -1;
+            };
+            auto find_s = [&](const StageDef* sd) -> int
+            {
+                if(!sd || !_cat_stages) { return -1; }
+                for(int k = 0; k < _cat_stage_count; ++k) { if(_cat_stages[k] == sd) { return k; } }
+                return -1;
+            };
+            _rep_rec.begin(find_f(&player), find_f(&enemy), find_f(partner), find_f(enemy_partner),
+                           find_s(&stage), seed, _net ? 2 : 0, _net ? 1 : 0, _rec_cpu_skill, _tod,
+                           buff.phys_pct, buff.magic_pct, buff.speed_pct, buff.jump_pct, buff.defense);
 
             // The stage itself is built on the NEXT frame (see PH_SETUP): the overworld was just thrown away, and
             // video memory is much happier if the new pictures are loaded a frame later instead of in the same one. YAY :3
@@ -198,7 +281,8 @@ namespace battle
         }
 
     private:
-        enum Phase { PH_OFF, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING , PH_DEBUG_MENU , PH_NET_SYNC };
+        enum Phase { PH_OFF, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING, PH_DEBUG_MENU, PH_NET_SYNC, PH_HL_WIPE_IN, PH_HL_PREP, PH_HL_OPEN, PH_HL_WIPE_OUT, PH_SAVE_PROMPT };
+        enum ReplayMode { RP_NONE = 0, RP_PLAY_HIGHLIGHT, RP_PLAY_SAVED };
 
         // ================================================================================
         // FINAL SMASH TABLE: add new finishers here, then add a case in build_fs_scene()
@@ -379,6 +463,145 @@ namespace battle
         bool _desync_shown = false;
         bool _net_clone_prev[2] = {};
         int _net_clone_burst[2] = {};
+        const FighterDef* const* _cat_fighters = nullptr;
+        int _cat_fighter_count = 0;
+        const StageDef* const* _cat_stages = nullptr;
+        int _cat_stage_count = 0;
+        ReplayRecorder _rep_rec;
+        ReplayPlayer _rep_play;
+        int _replay_mode = RP_NONE;
+        bool _hl_only_saved = false;
+        int _hl_frames_left = -1;
+        bool _debug_ended_early = false;
+        int _rec_cpu_skill = -1;
+        unsigned _rep_prev_h[2] = {};
+        int _save_step = 0;
+        int _save_cursor = 0;
+        bn::vector<bn::sprite_ptr, 96> _save_text;
+
+        void fast_forward_replay(uint32_t target_frame)
+        {
+            const ReplayHeader& h = _rep_rec.data.header;
+            _fight.start(_stage->geom, _player_stats, _enemy_stats, h.seed,
+                         _partner ? &_partner->stats : nullptr,
+                         _enemy_partner ? &_enemy_partner_stats : nullptr);
+            _fight.waffle_ref_stats = _waffle_def ? &_waffle_def->stats : nullptr;
+            _fight.net_client = false;
+            _fight.defer_combo = (h.net_mode == 0);
+            _fight.debug_ai_skill = h.cpu_skill;
+            _rep_play.reset();
+            _rep_prev_h[0] = h.init_h0;
+            _rep_prev_h[1] = 0;
+
+            while(_rep_play.frame < target_frame)
+            {
+                uint16_t p0 = 0, p1 = 0;
+                if(!_rep_play.next(_rep_rec.data, p0, p1)) { break; }
+                Input in[MAX_FIGHTERS] = {};
+                if(h.net_mode != 0)
+                {
+                    in[0] = expand_held(p0, _rep_prev_h[0]);
+                    in[1] = expand_held(p1, _rep_prev_h[1]);
+                    _rep_prev_h[0] = p0;
+                    _rep_prev_h[1] = p1;
+                }
+                else
+                {
+                    const int ctrl = (h.ctrl_idx == 1) ? 1 : 0;
+                    in[ctrl] = expand_held(p0, _rep_prev_h[0]);
+                    _rep_prev_h[0] = p0;
+                    for(int i = 0; i < MAX_FIGHTERS; ++i)
+                    {
+                        if(i != ctrl && _fight.f[i].active) { in[i] = _fight.think(i); }
+                    }
+                }
+                _fight.step(in);
+
+                if(_fight.pending_combo_atk >= 0 || _fight.pending_final_smash >= 0)
+                {
+                    const int atk = (_fight.pending_combo_atk >= 0) ? _fight.pending_combo_atk : _fight.pending_final_smash;
+                    const int vic = (_fight.pending_combo_atk >= 0) ? _fight.pending_combo_vic : (_fight.pending_final_smash_victim >= 0 ? _fight.pending_final_smash_victim : _fight.foe_of(atk));
+                    const int fid = _fight.pending_final_smash_id;
+                    const bool is_combo = (_fight.pending_combo_atk >= 0);
+                    _fight.pending_combo_atk = -1;
+                    _fight.pending_combo_vic = -1;
+                    _fight.pending_final_smash = -1;
+                    _fight.pending_final_smash_victim = -1;
+                    _fight.pending_final_smash_id = FS_NONE;
+
+                    const int slow_steps = (FS_HIT_SLOW_FRAMES - 1) / FS_HIT_SLOW_RATE;
+                    for(int s = 0; s < slow_steps; ++s)
+                    {
+                        Input empty_in[MAX_FIGHTERS] = {};
+                        _fight.fs_hit_slow = true;
+                        _fight.step(empty_in);
+                    }
+                    _fight.fs_hit_slow = false;
+                    if(is_combo)
+                    {
+                        _fight.begin_in_stage_fs(atk, vic);
+                    }
+                    else
+                    {
+                        const FinalSmashDef& fs = final_smash_def(fid);
+                        _fight.apply_final_smash_hit(atk, vic, fs.damage, fs.kb_x, fs.kb_y, fs.stun, fs.heal, fs.def_bonus, fs.def_frames);
+                    }
+                }
+            }
+        }
+
+        void draw_save_prompt(bn::sprite_text_generator& text)
+        {
+            _save_text.clear();
+            text.set_center_alignment();
+            if(_save_step == 0)
+            {
+                text.generate(0, -30, "SAVE REPLAY?", _save_text);
+                text.generate(0, -2,  _save_cursor == 0 ? "> YES <" : "  YES  ", _save_text);
+                text.generate(0, 18,  _save_cursor == 1 ? "> NO <"  : "  NO   ", _save_text);
+                text.generate(0, 52,  "A:CONFIRM   B:SKIP", _save_text);
+            }
+            else if(_save_step == 1)
+            {
+                text.generate(0, -48, "CHOOSE REPLAY SLOT", _save_text);
+                text.set_left_alignment();
+                for(int sl = 0; sl < REPLAY_SLOT_COUNT; ++sl)
+                {
+                    ReplayHeader hdr;
+                    char buf[32];
+                    int pos = 0;
+                    buf[pos++] = (sl == _save_cursor) ? '>' : ' ';
+                    buf[pos++] = char('1' + sl);
+                    buf[pos++] = ':';
+                    buf[pos++] = ' ';
+                    if(load_replay_header(sl, hdr) && _cat_fighters &&
+                       hdr.p1_idx >= 0 && hdr.p1_idx < _cat_fighter_count &&
+                       hdr.foe_idx >= 0 && hdr.foe_idx < _cat_fighter_count)
+                    {
+                        const char* n1 = _cat_fighters[hdr.p1_idx]->name;
+                        const char* n2 = _cat_fighters[hdr.foe_idx]->name;
+                        for(int k = 0; n1[k] && pos < 13; ++k) { buf[pos++] = n1[k]; }
+                        const char* vs = " vs ";
+                        for(int k = 0; vs[k] && pos < 20; ++k) { buf[pos++] = vs[k]; }
+                        for(int k = 0; n2[k] && pos < 30; ++k) { buf[pos++] = n2[k]; }
+                    }
+                    else
+                    {
+                        const char* em = "EMPTY";
+                        for(int k = 0; em[k]; ++k) { buf[pos++] = em[k]; }
+                    }
+                    buf[pos] = 0;
+                    text.generate(-96, -16 + sl * 20, buf, _save_text);
+                }
+                text.set_center_alignment();
+                text.generate(0, 54, "A:SAVE   B:BACK", _save_text);
+            }
+            else
+            {
+                text.generate(0, 0, "REPLAY SAVED!", _save_text);
+            }
+            for(bn::sprite_ptr& sp : _save_text) { sp.set_bg_priority(0); sp.set_z_order(-32005); }
+        }
 
         // Link battles, on frames where the sim is not running: keep talking to the peer
         void pump_net()

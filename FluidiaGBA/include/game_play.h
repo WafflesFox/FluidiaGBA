@@ -79,6 +79,11 @@ namespace
         Conversation talk;                    // the dialogue box: who we talk to, which node, which answer is picked
         BN_DATA_EWRAM static phone::Phone phone_ui;     // static: it is big, so it lives in normal memory, not on the small stack
         BN_DATA_EWRAM static battle::Battle battle_ui;
+        static const battle::StageDef* const replay_stages[MAP_COUNT] =
+        {
+            &world_stage, &world2_stage, &house_stage, &world3_stage,
+        };
+        battle_ui.set_replay_catalog(playable_fighters, playable_count, replay_stages, MAP_COUNT);
         bool debug_mode = false;
         auto current_tod = [&]() -> int
         {
@@ -249,6 +254,27 @@ namespace
                                         map_stage(dbg_req.stage), blocks, text, unsigned(random_int(60000) + 1),
                                         p1_ally, battle::Buff(), nullptr, debug_mode, nullptr, -1, &waffle_fighter, foe2);
                         continue;
+                    }
+                    phone::ReplayLaunch rep_req;
+                    if(phone_ui.consume_replay_launch(rep_req))
+                    {
+                        battle::ReplayHeader hdr;
+                        if(battle::load_replay_header(rep_req.slot, hdr))
+                        {
+                            music.update();
+                            bn::core::update();
+                            make_blocks(blocks);
+                            move_blocks(blocks, RIGHT, 0);
+                            active_btl_map = hdr.stage_idx;
+                            play_battle_music(music, hdr.stage_idx);
+                            battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint,
+                                                  map_night_affected(hdr.stage_idx) ? current_tod() : 0);
+                            if(battle_ui.start_replay(rep_req.slot, rep_req.highlight_only, blocks, text, &waffle_fighter))
+                            {
+                                continue;
+                            }
+                            blocks.clear();
+                        }
                     }
                     music.update();
                     bn::core::update();

@@ -254,6 +254,7 @@
             _floor.clear();
             _pieces.clear();
             _banner.clear();
+            _save_text.clear();
             _ko_bg.reset();
             _ko_overlay_hidden = false;
             unload_stage_bgs();

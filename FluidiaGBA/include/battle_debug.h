@@ -186,6 +186,7 @@
             else if(_dbg_cursor == 5 && ap)
             {
                 close_debug_menu();
+                _debug_ended_early = true;
                 _fs_flash = 0;
                 set_flash(0);
                 _banner.clear();
