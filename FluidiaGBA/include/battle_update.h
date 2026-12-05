@@ -112,6 +112,7 @@
                     }
                     else if(_replay_mode != RP_NONE)
                     {
+                        _rep_play.apply_events(_rep_rec.data, [this](const DbgEvent& e){ apply_replay_debug_event(e); });
                         uint16_t rp0 = 0, rp1 = 0;
                         const ReplayHeader& rh = _rep_rec.data.header;
                         const bool hl_done = (_hl_frames_left == 0);
@@ -136,7 +137,7 @@
                         }
                         else
                         {
-                            const int ctrl = (rh.ctrl_idx == 1) ? 1 : 0;
+                            const int ctrl = _rep_ctrl;
                             in[ctrl] = expand_held(rp0, _rep_prev_h[0]);
                             _rep_prev_h[0] = rp0;
                             for(int i = 0; i < MAX_FIGHTERS; ++i)
@@ -207,6 +208,10 @@
                         _fight.step(in);
                     }
                     if(stepped) { collect_events(); }
+                    if(stepped && (events & EV_IMPACT) && _fight.winner < 0 && _impact_timer == 0)
+                    {
+                        _impact_timer = IMPACT_FRAMES;          // hard physical hit: impact frame (see battle_impact.h)
+                    }
                     if(rec_this_step)
                     {
                         int sc = 0;
@@ -289,6 +294,8 @@
                             }
                         }
                     }
+
+                    if(_impact_timer > 0 && _shake == 0) { _shake = (_impact_timer % 2) ? 4 : -4; }
 
                     const bool combo_hit = _fight.pending_combo_atk >= 0;
                     if((_fight.pending_final_smash >= 0 || combo_hit) && _fs_hit_slow == 0)
@@ -623,4 +630,5 @@
             }
 
             draw(text);
+            impact_post_draw();
         }

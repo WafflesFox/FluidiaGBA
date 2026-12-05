@@ -40,7 +40,8 @@
             if(!f.stats->spawns_crafting_table && !v.craft_text.empty()) { v.craft_text.clear(); v.shown_mat = -1; }
 
             const int ride_lift = f.on_pig ? 8 : 0;
-            v.sprite.set_position(bn::fixed(fx) - cam, fy - SPRITE_FEET - ride_lift - 80);
+            const int lag_shake_x = (f.hitlag > 0 && f.lag_shake) ? ((_fight.frame % 2 == 0) ? 2 : -2) : 0;   // the victim trembles during hitlag
+            v.sprite.set_position(bn::fixed(fx + lag_shake_x) - cam, fy - SPRITE_FEET - ride_lift - 80);
             if(f.on_pig)
             {
                 if(!v.pig)
@@ -81,7 +82,7 @@
                 v.shown_frame = frame;
                 v.sprite.set_tiles(v.sheet->tiles_item(), frame);
             }
-            v.sprite.set_visible(!(f.state == ST_HURT && (f.timer / 2) % 2 == 0));   // blink while flinching
+            v.sprite.set_visible(!(f.state == ST_HURT && f.hitlag == 0 && (f.timer / 2) % 2 == 0));   // blink while flinching
 
             // the shield bubble shrinks as its energy (= its defense boost) runs down
             // (fox thief borrows the same bubble while it is ready to steal a shot)

@@ -51,6 +51,21 @@ namespace battle
     constexpr int HAR_POWER_FRAMES = 60 * 20;
     constexpr int HAR_BOMB_DELAY = 120;
 
+    // ---- hitlag (hit freeze) + impact frames ----
+    constexpr int HITLAG_BASE = 3;             // every hit freezes the fighters at least this long
+    constexpr int HITLAG_PER_DMG_NUM = 2;      // + damage * 2 / 5 frames
+    constexpr int HITLAG_PER_DMG_DEN = 5;
+    constexpr int HITLAG_MAX = 18;
+    constexpr int IMPACT_FRAME_DMG = 14;       // physical (A) hits of at least this damage get an impact frame
+    constexpr int IMPACT_FRAMES = 2;           // 1 = a single frame
+
+    inline int hitlag_for(int damage)
+    {
+        if(damage <= 0) { return 0; }
+        const int lag = HITLAG_BASE + damage * HITLAG_PER_DMG_NUM / HITLAG_PER_DMG_DEN;
+        return lag > HITLAG_MAX ? HITLAG_MAX : lag;
+    }
+
     // ---- Dain mechanics ----
     constexpr int DAIN_STOVE_HP = 50;
     constexpr int DAIN_BAG_MAX = 3;
@@ -563,6 +578,8 @@ namespace battle
         int dain_bag_dmg = 0;
         int burn_timer = 0;
         bool no_katana = false;
+        int hitlag = 0;                 // frames left frozen after hitting / being hit
+        bool lag_shake = false;         // true on the victim only (drawn trembling)
     };
 
     struct Projectile
@@ -640,6 +657,7 @@ namespace battle
         bool shield_on = false;
         bool shield_off = false;
         bool charged = false;
+        bool impact = false;        // a hard physical hit landed: battle.h draws an impact frame
         int electric = 0;           // 1 = small, 2 = medium, 3 = heavy attack sound or something
     };
 
@@ -736,6 +754,7 @@ namespace battle
                 mix(p.har_charge); mix(p.har_power_timer); mix(p.bomb_timer);
                 mix(p.transform_of); mix(p.transform_timer); mix(p.transform_charge); mix(p.cook_charge); mix(p.cooked_food); mix(p.dain_bag_count); mix(p.burn_timer);
                 mix(p.no_katana ? 1 : 0);
+                mix(p.hitlag);
             }
             for(int i = 0; i < MAX_FIGHTERS; ++i)
             {
@@ -1111,6 +1130,8 @@ namespace battle
                 f[i].pig_hit_cd = 0;
                 f[i].cook_charge = 0;
                 f[i].transform_charge = 0;
+                f[i].hitlag = 0;
+                f[i].lag_shake = false;
                 if(f[i].state != ST_KO) { f[i].state = f[i].on_ground ? ST_IDLE : ST_AIR; }
             }
             for(int i = 0; i < MAX_FIGHTERS; ++i) { if(f[i].active) { rescue_stored_katana(f[i]); } }
@@ -1148,6 +1169,8 @@ namespace battle
             if(victim.state == ST_SHIELD) { victim.state = ST_IDLE; }
 
             hit(victim, damage, kb_x, kb_y, stun, dir, victim.x16, victim.y16 - (victim.stats->body_h * FP) / 2, nullptr);
+            victim.hitlag = 0;
+            victim.lag_shake = false;
             check_winner();
         }
 
@@ -1291,10 +1314,21 @@ namespace battle
             }
             else { fs_slow_tick = 0; }
 
+            // hitlag: fighters that just hit / got hit are frozen, the rest of the world keeps running
+            bool frozen[MAX_FIGHTERS] = {};
+            for(int i = 0; i < MAX_FIGHTERS; ++i)
+            {
+                if(f[i].active && f[i].hitlag > 0)
+                {
+                    frozen[i] = true;
+                    if(world_tick && --f[i].hitlag == 0) { f[i].lag_shake = false; }
+                }
+            }
+
             for(int i = 0; i < MAX_FIGHTERS; ++i)
             {
                 if(!f[i].active) { continue; }
-                if(world_tick || i == fs_user) { update_fighter(i, in[i]); }
+                if((world_tick || i == fs_user) && !frozen[i]) { update_fighter(i, in[i]); }
                 if(pending_final_smash >= 0) { return; }
             }
             resolve_melee();
@@ -1302,7 +1336,7 @@ namespace battle
             for(int i = 0; i < MAX_FIGHTERS; ++i)
             {
                 if(!f[i].active) { continue; }
-                if(world_tick || i == fs_user) { advance_move(i); }
+                if((world_tick || i == fs_user) && !frozen[i]) { advance_move(i); }
             }
             if(world_tick)
             {
@@ -3345,6 +3379,8 @@ namespace battle
                     {
                         vic.state = ST_HURT;
                         hit(vic, 26, fp(7.5), fp(-6.5), 42, 1, vic.x16, vic.y16 - 14 * FP, nullptr);
+                        vic.hitlag = 0;
+                        vic.lag_shake = false;
                         const Shot boom = Shot().of(PROJ_EXPLOSION).dmg(0).fly(0, 14).size(56, 44)
                                                 .steal_proof().lingers();
                         spawn_shot_at(fs_combo_atk, boom, vic.x16, vic.y16 - 14 * FP, 0, false);
@@ -3375,7 +3411,6 @@ namespace battle
         }
 
         // ---------------------------------------------------------------------------- blocks & TNT
-
         void spawn_block(int owner)
         {
             Fighter& p = f[owner];
@@ -4035,7 +4070,18 @@ namespace battle
                     if(victim.hp <= applied_dmg) { applied_dmg = victim.hp > 1 ? victim.hp - 1 : 0; }
                 }
 
+                const bool was_guarding = victim.state == ST_SHIELD && !ph.box.ignore_shield;
                 hit(victim, applied_dmg, kb_x, kb_y, ph.box.hitstun, ph.dir, ph.sx16, ph.sy16, fs_id != FS_NONE ? nullptr : &attacker, false, ph.box.ignore_shield);
+                if(fs_id != FS_NONE)
+                {
+                    victim.hitlag = 0;                      // the Final Smash has its own slow motion
+                    victim.lag_shake = false;
+                }
+                else
+                {
+                    if(victim.hitlag > attacker.hitlag) { attacker.hitlag = victim.hitlag; }   // both freeze the same amount
+                    if(!attacker.move_magic && !was_guarding && applied_dmg >= IMPACT_FRAME_DMG) { ev.impact = true; }
+                }
                 if(ph.box.weapon_scaled && fs_id == FS_NONE) { use_weapon_durability(attacker); }
                 if(ph.box.delayed_boom_dmg > 0 && attacker.har_power_timer > 0 && victim.hp > 0)
                 {
@@ -4352,6 +4398,7 @@ namespace battle
             {
                 t.hp -= dealt;
                 ev.hit = true;
+                give_hitlag(t, dealt);
                 return;
             }
 
@@ -4388,6 +4435,7 @@ namespace battle
             else if(guarding)
             {
                 ev.blocked = true;
+                give_hitlag(t, dealt);
                 t.vx = dir * abs_i(kb_x) / SHIELD_PUSH;                   // a guard is only pushed back a little
                 t.shield -= dealt * SHIELD_HIT_COST;                      // taking hits wears the shield down faster
                 if(t.shield <= 0) { t.shield = 0; t.shield_locked = true; t.state = ST_IDLE; }
@@ -4412,8 +4460,18 @@ namespace battle
                 }
                 t.state = ST_HURT;
                 t.timer = stun > 0 ? stun : HURT_FRAMES;
+                give_hitlag(t, dealt);
                 launch(t, kb_x, kb_y, dir);
             }
+        }
+
+        // freezes the fighter for a while after a hit (longer for harder hits). Smash-style hit-stop.
+        static void give_hitlag(Fighter& t, int dealt)
+        {
+            const int lag = hitlag_for(dealt);
+            if(lag <= 0) { return; }
+            if(lag > t.hitlag) { t.hitlag = lag; }
+            t.lag_shake = true;
         }
 
         static void cancel_move(Fighter& t)

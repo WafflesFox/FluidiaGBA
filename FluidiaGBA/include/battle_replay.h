@@ -14,10 +14,16 @@ namespace battle
     constexpr int REPLAY_SRAM_BASE    = 4096;
     constexpr int REPLAY_SLOT_BYTES   = 4096;
     constexpr int REPLAY_HEADER_BYTES = 64;
-    constexpr int MAX_REPLAY_RUNS     = (REPLAY_SLOT_BYTES - REPLAY_HEADER_BYTES) / 4; // 1008 RLE runs
+    constexpr int MAX_DBG_EVENTS      = 16;  // debug-menu actions logged per replay
+    constexpr int MAX_REPLAY_RUNS     = (REPLAY_SLOT_BYTES - REPLAY_HEADER_BYTES - MAX_DBG_EVENTS * 4) / 4; // 992 RLE runs
     constexpr int HIGHLIGHT_FRAMES    = 600; // 10 seconds at 60 fps
     constexpr uint32_t REPLAY_MAGIC   = 0x52504C59u; // "RPLY"
-    constexpr uint16_t REPLAY_VERSION = 1;
+    constexpr uint16_t REPLAY_VERSION = 2;
+
+    // Debug-menu actions (AI off, forced move, target switch...) that change the simulation, so playback can redo them
+    enum DbgEventKind { DBGE_AI_MODE, DBGE_FORCE_SLOT, DBGE_TARGET, DBGE_SKILL, DBGE_FILL_SMASH, DBGE_HEAL_ALL };
+    struct DbgEvent { uint16_t frame; uint8_t kind; int8_t value; };
+    static_assert(sizeof(DbgEvent) == 4, "DbgEvent must be 4 bytes");
 
     struct ReplayHeader
     {
@@ -45,13 +51,15 @@ namespace battle
         int16_t  buff_def;
         uint32_t checksum;
         uint16_t init_h0;
-        uint8_t  pad[18];
+        uint8_t  dbg_count;
+        uint8_t  pad[17];
     };
     static_assert(sizeof(ReplayHeader) == REPLAY_HEADER_BYTES, "ReplayHeader must be 64 bytes");
 
     struct ReplayData
     {
         ReplayHeader header;
+        DbgEvent dbg[MAX_DBG_EVENTS];
         uint32_t runs[MAX_REPLAY_RUNS];
     };
     static_assert(sizeof(ReplayData) == REPLAY_SLOT_BYTES, "ReplayData must be 4096 bytes");
@@ -81,6 +89,11 @@ namespace battle
             (uint32_t(d.header.stage_idx) << 16) | (uint32_t(d.header.winner) << 24));
         const int n = d.header.run_count <= MAX_REPLAY_RUNS ? d.header.run_count : MAX_REPLAY_RUNS;
         for(int i = 0; i < n; ++i) { mix(d.runs[i]); }
+        const int ne = d.header.dbg_count <= MAX_DBG_EVENTS ? d.header.dbg_count : MAX_DBG_EVENTS;
+        for(int i = 0; i < ne; ++i)
+        {
+            mix(uint32_t(d.dbg[i].frame) | (uint32_t(d.dbg[i].kind) << 16) | (uint32_t(uint8_t(d.dbg[i].value)) << 24));
+        }
         return h;
     }
 
@@ -90,7 +103,8 @@ namespace battle
         const int offset = REPLAY_SRAM_BASE + slot * REPLAY_SLOT_BYTES;
         bn::sram::read_offset(dst, offset);
         return dst.magic == REPLAY_MAGIC && dst.version == REPLAY_VERSION &&
-               dst.total_frames > 0 && dst.run_count <= MAX_REPLAY_RUNS;
+               dst.total_frames > 0 && dst.run_count <= MAX_REPLAY_RUNS &&
+               dst.dbg_count <= MAX_DBG_EVENTS;
     }
 
     inline bool load_replay_slot(int slot, ReplayData& dst)
@@ -99,7 +113,8 @@ namespace battle
         const int offset = REPLAY_SRAM_BASE + slot * REPLAY_SLOT_BYTES;
         bn::sram::read_offset(dst, offset);
         if(dst.header.magic != REPLAY_MAGIC || dst.header.version != REPLAY_VERSION ||
-           dst.header.total_frames == 0 || dst.header.run_count > MAX_REPLAY_RUNS)
+           dst.header.total_frames == 0 || dst.header.run_count > MAX_REPLAY_RUNS ||
+           dst.header.dbg_count > MAX_DBG_EVENTS)
         {
             return false;
         }
@@ -163,6 +178,22 @@ namespace battle
             active = (p1_idx >= 0 && foe_idx >= 0 && stage_idx >= 0);
         }
 
+        // a debug-menu action, stamped with the frame it happens before
+        void log_debug(int kind, int value)
+        {
+            if(!active) { return; }
+            const uint16_t fr = uint16_t(data.header.total_frames > 65535u ? 65535u : data.header.total_frames);
+            const int n = data.header.dbg_count;
+            if(n > 0 && kind <= DBGE_SKILL && data.dbg[n - 1].frame == fr && data.dbg[n - 1].kind == kind)
+            {
+                data.dbg[n - 1].value = int8_t(value);      // same setting changed again on the same frame
+                return;
+            }
+            if(n >= MAX_DBG_EVENTS) { active = false; return; }   // too many tweaks: no replay for this fight
+            data.dbg[n] = DbgEvent{ fr, uint8_t(kind), int8_t(value) };
+            data.header.dbg_count = uint8_t(n + 1);
+        }
+
         void record(uint16_t p0, uint16_t p1, int frame_score, bool unsafe_start)
         {
             if(!active) { return; }
@@ -221,13 +252,26 @@ namespace battle
     {
         int run_idx = 0;
         int run_off = 0;
+        int dbg_idx = 0;
         uint32_t frame = 0;
 
         void reset()
         {
             run_idx = 0;
             run_off = 0;
+            dbg_idx = 0;
             frame = 0;
+        }
+
+        // calls fn(event) for every debug action due at (or before) the next frame to be played
+        template<class Fn>
+        void apply_events(const ReplayData& d, Fn&& fn)
+        {
+            while(dbg_idx < d.header.dbg_count && d.dbg[dbg_idx].frame <= frame)
+            {
+                fn(d.dbg[dbg_idx]);
+                ++dbg_idx;
+            }
         }
 
         bool next(const ReplayData& d, uint16_t& p0, uint16_t& p1)

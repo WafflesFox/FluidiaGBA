@@ -195,6 +195,7 @@ namespace battle
             _fight.defer_combo = (h.net_mode == 0);
             _fight.debug_ai_skill = h.cpu_skill;
             _rep_play.reset();
+            _rep_ctrl = (h.ctrl_idx == 1) ? 1 : 0;
             _rep_prev_h[0] = h.init_h0;
             _rep_prev_h[1] = 0;
             _replay_mode = RP_PLAY_SAVED;
@@ -362,6 +363,8 @@ namespace battle
 
         #include "battle_draw_fighter.h"
 
+        #include "battle_impact.h"
+
 
         // ---------------------------------------------------------------------------- data
 
@@ -475,6 +478,9 @@ namespace battle
         bool _debug_ended_early = false;
         int _rec_cpu_skill = -1;
         unsigned _rep_prev_h[2] = {};
+        int _rep_ctrl = 0;                  // which fighter the recorded buttons belong to (changes with debug CTRL)
+        int _impact_timer = 0;
+        bool _impact_live = false;
         int _save_step = 0;
         int _save_cursor = 0;
         bn::vector<bn::sprite_ptr, 96> _save_text;
@@ -490,11 +496,13 @@ namespace battle
             _fight.defer_combo = (h.net_mode == 0);
             _fight.debug_ai_skill = h.cpu_skill;
             _rep_play.reset();
+            _rep_ctrl = (h.ctrl_idx == 1) ? 1 : 0;
             _rep_prev_h[0] = h.init_h0;
             _rep_prev_h[1] = 0;
 
             while(_rep_play.frame < target_frame)
             {
+                _rep_play.apply_events(_rep_rec.data, [this](const DbgEvent& e){ apply_replay_debug_event(e); });
                 uint16_t p0 = 0, p1 = 0;
                 if(!_rep_play.next(_rep_rec.data, p0, p1)) { break; }
                 Input in[MAX_FIGHTERS] = {};
@@ -507,7 +515,7 @@ namespace battle
                 }
                 else
                 {
-                    const int ctrl = (h.ctrl_idx == 1) ? 1 : 0;
+                    const int ctrl = _rep_ctrl;
                     in[ctrl] = expand_held(p0, _rep_prev_h[0]);
                     _rep_prev_h[0] = p0;
                     for(int i = 0; i < MAX_FIGHTERS; ++i)

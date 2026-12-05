@@ -5,6 +5,23 @@
 // this file INSIDE the class body. Do not include it anywhere else.
 // ================================================================================================
 
+        // Replays: redo a debug-menu action that was logged while recording
+        void apply_replay_debug_event(const DbgEvent& e)
+        {
+            switch(e.kind)
+            {
+                case DBGE_AI_MODE:    _fight.debug_ai_mode = e.value; _fight.debug_cd = 0; break;
+                case DBGE_FORCE_SLOT: _fight.debug_force_slot = e.value; break;
+                case DBGE_TARGET:     _fight.debug_ai_target = e.value; _fight.debug_cd = 0; _rep_ctrl = (e.value == 0) ? 1 : 0; break;
+                case DBGE_SKILL:      _fight.debug_ai_skill = e.value; break;
+                case DBGE_FILL_SMASH: _fight.f[_rep_ctrl].smash = SMASH_MAX; break;
+                case DBGE_HEAL_ALL:
+                    for(int i = 0; i < _fight.count; ++i) { _fight.f[i].hp = _fight.f[i].stats->max_hp; }
+                    break;
+                default: break;
+            }
+        }
+
         const MoveSet* debug_active_moveset(const Fighter& df) const
         {
             const FighterStats& s = *df.stats;
@@ -105,6 +122,7 @@
             if(!debug_slot_valid(*_fight.f[_fight.debug_ai_target].stats, _fight.debug_force_slot))
             {
                 step_debug_slot(1);
+                _rep_rec.log_debug(DBGE_FORCE_SLOT, _fight.debug_force_slot);
             }
             _dbg_box.clear();
             for(int r = 0; r < 2; ++r)
@@ -147,6 +165,7 @@
                 const int dir = lr != 0 ? lr : 1;
                 _fight.debug_ai_mode = (_fight.debug_ai_mode + dir + 3) % 3;
                 _fight.debug_cd = 0;
+                _rep_rec.log_debug(DBGE_AI_MODE, _fight.debug_ai_mode);
                 redraw = true;
             }
             else if(_dbg_cursor == 1 && (lr != 0 || ap))
@@ -154,6 +173,8 @@
                 step_debug_slot(lr != 0 ? lr : 1);
                 _fight.debug_ai_mode = DBG_AI_FORCE;
                 _fight.debug_cd = 0;
+                _rep_rec.log_debug(DBGE_FORCE_SLOT, _fight.debug_force_slot);
+                _rep_rec.log_debug(DBGE_AI_MODE, _fight.debug_ai_mode);
                 redraw = true;
             }
             else if(_dbg_cursor == 2 && (lr != 0 || ap))
@@ -164,15 +185,18 @@
                     if(_fight.f[_fight.debug_ai_target].active) { break; }
                 }
                 _fight.debug_cd = 0;
+                _rep_rec.log_debug(DBGE_TARGET, _fight.debug_ai_target);
                 if(!debug_slot_valid(*_fight.f[_fight.debug_ai_target].stats, _fight.debug_force_slot))
                 {
                     step_debug_slot(1);
+                    _rep_rec.log_debug(DBGE_FORCE_SLOT, _fight.debug_force_slot);
                 }
                 redraw = true;
             }
             else if(_dbg_cursor == 3 && ap)
             {
                 _fight.f[ctrl].smash = SMASH_MAX;
+                _rep_rec.log_debug(DBGE_FILL_SMASH, 0);
                 redraw = true;
             }
             else if(_dbg_cursor == 4 && ap)
@@ -181,6 +205,7 @@
                 {
                     _fight.f[i].hp = _fight.f[i].stats->max_hp;
                 }
+                _rep_rec.log_debug(DBGE_HEAL_ALL, 0);
                 redraw = true;
             }
             else if(_dbg_cursor == 5 && ap)
@@ -204,6 +229,7 @@
                 if(cur_sk > 100) { cur_sk = 0; }
                 if(cur_sk < 0)   { cur_sk = 100; }
                 _fight.debug_ai_skill = cur_sk;
+                _rep_rec.log_debug(DBGE_SKILL, cur_sk);
                 redraw = true;
             }
 

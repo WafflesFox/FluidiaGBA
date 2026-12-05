@@ -75,6 +75,7 @@ namespace battle
         EV_ELECTRIC_M = 1 << 21,
         EV_ELECTRIC_H = 1 << 22,
         EV_FS_HIT = 1 << 23,
+        EV_IMPACT = 1 << 24,    // a really hard physical hit (impact frame)
     };
 }
 

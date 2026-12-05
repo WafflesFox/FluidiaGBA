@@ -176,6 +176,7 @@
             if(e.charged) { events |= EV_CHARGED; }
             if(e.water)   { events |= EV_WATER_DASH; }
             if(e.final_smash_start) { events |= EV_FINAL_SMASH; }
+            if(e.impact)  { events |= EV_IMPACT; }
         }
 
         void unload_stage_bgs()
@@ -236,6 +237,8 @@
 
         void unload_stage_gfx()
         {
+            _impact_timer = 0;
+            _impact_live = false;
             _dbg_box.clear();
             _dbg_text.clear();
             for(int i = 0; i < MAX_FIGHTERS; ++i) { _views[i].reset(); }

@@ -136,7 +136,7 @@ namespace
         },
     };
 
-    // Add any new playable fighters here — the Character Select screen adapts automatically!
+    // Add any new playable fighters here — the Character Select screen adapts automatically! :3
     constexpr const battle::FighterDef* playable_fighters[] =
     {
         &waffle_fighter,
