@@ -149,12 +149,12 @@ namespace battle
 
     // ---- B: Water Gun ----------------------------------------------------------------------
     // 8 frames of startup, 14 of recovery. The water also heals a teammate it touches.
-    constexpr Move water_gun = Move("Water Gun", 22, ANIM_SHOOT)
-        .fires(8, Shot().of(PROJ_WATER)
+    constexpr Move water_gun = Move("Water Gun", 12, ANIM_SHOOT)
+        .fires(3, Shot().of(PROJ_WATER)
                         .dmg(2).fly(fp(4), 70)
                         .size(12, 8).spawn(12, 14)
-                        .launch(fp(0), 0).stun(0)
-                        .heals_ally(2));
+                        .launch(fp(0), 0).stun(0).no_flinch_hit()
+                        .heals_ally(3));
 
     // ---- B + left/right: Aqua Jet ----------------------------------------------------------
     // Charges for 8 frames, then dashes ~80 pixels at high speed. It steers a little toward the
@@ -330,7 +330,7 @@ namespace battle
         Shot().dmg(0).fly(fp(1.0), 60).size(22, 10).spawn(12, 16).stun(35).labeled("TRASH"),
         Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(40).labeled("IDIOT"),
         Shot().dmg(0).fly(fp(1.0), 60).size(18, 10).spawn(12, 16).stun(50).labeled("FAGGOT"),
-        Shot().dmg(0).fly(fp(1.0), 60).size(24, 10).spawn(12, 16).stun(60).labeled("CRINGE"),
+        Shot().dmg(2).fly(fp(1.0), 60).size(24, 10).spawn(12, 16).stun(60).labeled("CRINGE"),
     };
     constexpr Move insult = Move("Insult", 26, ANIM_SHOOT)
         .fires_random(8, words, 6);
@@ -351,7 +351,7 @@ namespace battle
                      .dmg(3).stun(10).keeps_grab())
         .hit(Hitbox().frames(46, 49)                  // letting go
                      .at(16, 14).size(24, 22)
-                     .dmg(2).launch(fp(3.0), fp(-1.5)).stun(18));
+                     .dmg(5).launch(fp(3.0), fp(-1.5)).stun(18));
 
     constexpr Move pounce = Move("Pounce", 72, ANIM_SNEP_LEAP)
         .once_per_jump()
@@ -371,8 +371,8 @@ namespace battle
         Shot().dmg(3).arc(fp(2.2), -fp(4.2), 3, 90).size(12, 5).spawn(6, 24).launch(fp(1.2), fp(-1.0)).stun(12).of(PROJ_JUNK_PENCIL),
         Shot().dmg(4).arc(fp(1.8), -fp(4.4), 3, 90).size(9, 9).spawn(6, 24).launch(fp(1.5), fp(-1.5)).stun(14).of(PROJ_JUNK_APPLE),
         Shot().dmg(8).arc(fp(1.5), -fp(4.6), 4, 90).size(18, 6).spawn(6, 24).launch(fp(3.5), fp(-2.5)).stun(18).of(PROJ_JUNK_BAT),
-        Shot().dmg(3).arc(fp(1.6), -fp(4.6), 4, 90).size(14, 10).spawn(6, 24).launch(fp(1.0), fp(-1.0)).stun(10).explodes(9).of(PROJ_JUNK_LAPTOP),
-        Shot().dmg(25).arc(fp(1.2), -fp(4.2), 4, 90).size(12, 12).spawn(6, 24).launch(fp(4.0), fp(-3.0)).stun(24).of(PROJ_JUNK_BALL),
+        Shot().dmg(5).arc(fp(1.6), -fp(4.6), 4, 90).size(14, 10).spawn(6, 24).launch(fp(1.0), fp(-1.0)).stun(10).explodes(9).of(PROJ_JUNK_LAPTOP),
+        Shot().dmg(50).arc(fp(1.2), -fp(4.2), 4, 90).size(12, 12).spawn(6, 24).launch(fp(5.0), fp(-4.0)).stun(30).of(PROJ_JUNK_BALL),
     };
     constexpr Move throw_junk = Move("Eh, dont need this", 40, ANIM_SNEP_THROW_UP)
         .fires_random(10, junk, 5);
@@ -417,11 +417,11 @@ namespace battle
     // Dives down and a little forward. Hitting somebody bounces him back up, so he can kick again
     // right away. Touching the ground ends the dive (a short landing lag).
     constexpr Move pogo_kick = Move("Pogo Kick", 40, ANIM_SNEP_DAIR)
-        .dash(Drive().frames(6, 34).speed(fp(1.4), fp(4.8)))
+        .dash(Drive().frames(6, 34).speed(fp(4.0), fp(7.8)))
         .hit(Hitbox().frames(6, 34)
                      .at(4, 4).size(16, 20)
                      .dmg(6).launch(fp(1.0), fp(2.5)).stun(16)
-                     .bounces(fp(4.4)))
+                     .bounces(fp(6.4)))
         .ends_on_landing(28);
 
     // ---- FINAL SMASH: Ring Drop ------------------------------------------------------------

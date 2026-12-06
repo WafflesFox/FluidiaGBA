@@ -3129,7 +3129,7 @@ namespace battle
             const int team = team_of(slot);
             FighterStats& cs = clone_stats[team];
             cs = *f[src].stats;
-            cs.max_hp = cs.max_hp / 10;
+            cs.max_hp = cs.max_hp / 20;
             if(cs.max_hp < 1) { cs.max_hp = 1; }
             cs.phys_pct = cs.phys_pct / 2;
             cs.magic_pct = cs.magic_pct / 2;
@@ -3172,7 +3172,7 @@ namespace battle
 
             FighterStats& cs = clone_stats[team];
             cs = *base_s;
-            cs.max_hp = cs.max_hp / 10;
+            cs.max_hp = cs.max_hp / 20;
             if(cs.max_hp < 1) { cs.max_hp = 1; }
             cs.phys_pct = cs.phys_pct / 2;
             cs.magic_pct = cs.magic_pct / 2;

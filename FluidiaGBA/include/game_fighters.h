@@ -47,9 +47,9 @@ namespace
         "Filip",
         &bn::sprite_items::snep,
         {
-            500,
-            battle::fp(2.0), battle::fp(0.5),battle::fp(0.5),battle::fp(0.2),
-            90,88,2,
+            340,
+            battle::fp(2.8), battle::fp(0.5),battle::fp(1.0),battle::fp(0.2),
+            140,0,1,
             7,140,190,
             14,28,
             10,

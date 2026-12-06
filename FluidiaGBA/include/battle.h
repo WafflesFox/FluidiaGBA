@@ -132,9 +132,9 @@ namespace battle
         int music_mood() const
         {
             const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
-            const int enemy_idx = _fight.non_clone_foe_of(me_idx);
+            // const int enemy_idx = _fight.non_clone_foe_of(me_idx);
             const Fighter& me = _fight.f[me_idx];
-            const Fighter& foe = _fight.f[enemy_idx];
+            // const Fighter& foe = _fight.f[enemy_idx];
 
             bool losing = false;
             if(me.active && me.hp > 0)
@@ -148,7 +148,16 @@ namespace battle
             }
 
             if(losing) { return 2; }
-            if(foe.active && foe.hp > 0 && (foe.hp * 100) < (foe.stats->max_hp * 30)) { return 1; }
+            for(int i = 0; i < MAX_FIGHTERS; ++i)
+            {
+                const Fighter& foe = _fight.f[i];
+                if(foe.active && !foe.is_clone &&
+                _fight.team_of(i) != _fight.team_of(me_idx) &&
+                foe.hp > 0 && (foe.hp * 100) < (foe.stats->max_hp * 30))
+                {
+                    return 1;
+                }
+            }
             return 0;
         }
         void set_cpu_skill(int skill) { _fight.debug_ai_skill = skill; _rec_cpu_skill = skill; }
@@ -293,12 +302,12 @@ namespace battle
 
         static const FinalSmashDef& final_smash_def(int id)
         {
-            static constexpr FinalSmashDef waffle_fire = { 55, fp(8.5), fp(-5.5), 45, 0, 0, 0 };
-            static constexpr FinalSmashDef filip_drop  = { 58, fp(7.5), fp(-7.0), 48, 0, 0, 0 };
+            static constexpr FinalSmashDef waffle_fire = { 50, fp(8.5), fp(-5.5), 45, 0, 0, 0 };
+            static constexpr FinalSmashDef filip_drop  = { 65, fp(7.5), fp(-7.0), 48, 0, 0, 0 };
             static constexpr FinalSmashDef umb_cart    = { 56, fp(8.0), fp(-6.0), 48, 0, 0, 0 };
-                        static constexpr FinalSmashDef waffle_meal = { 0,  0,       0,        0,  MEAL_HEAL, MEAL_DEF_BONUS, MEAL_DEF_FRAMES };
+            static constexpr FinalSmashDef waffle_meal = { 0,  0,       0,        0,  MEAL_HEAL, MEAL_DEF_BONUS, MEAL_DEF_FRAMES };
             static constexpr FinalSmashDef har_slice   = { 65, fp(9.0), fp(-6.5), 50, 0, 0, 0 };
-            static constexpr FinalSmashDef dain_fs       = { 62, fp(8.8), fp(-6.2), 48, 0, 0, 0 };
+            static constexpr FinalSmashDef dain_fs       = { 48, fp(8.8), fp(-6.2), 48, 0, 0, 0 };
             static constexpr FinalSmashDef rodgey_katana = { 62, fp(9.0), fp(-6.2), 50, 0, 0, 0 };
             static constexpr FinalSmashDef rodgey_fight  = { 60, fp(8.8), fp(-6.0), 48, 0, 0, 0 };
             switch(id)

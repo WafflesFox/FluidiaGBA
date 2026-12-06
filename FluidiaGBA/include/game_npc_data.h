@@ -413,6 +413,55 @@ namespace
 
         end("Alright son, show me your cooking!").tag_as("@fight").act(ACT_BATTLE),
     };
+
+    constexpr const char* shuchi_chats[] = { "@s_chat1", "@s_chat2", "@s_chat3", "@s_chat4","@s_chat5" };
+    constexpr DialogueNode shuchi_nodes[] =
+    {
+        line("Heyya Bestia, How are you?", EMO_HAPPY),
+        line("I can't wait for your game to finish, I do need my workplace now...", EMO_NEUTRAL),
+        end("Well anyways...").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("Whats up?", "Follow me", "@follow_q", "Chat", "@chat", "Nothing", "@end"),
+
+        ask_yn("Do you want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
+        end("Alright, let's go!").act(ACT_FOLLOW),
+        end("Okay, I'll stay here.").tag_as("@follow_no"),
+
+        ask_yn("Do you want me to stop following you?", nullptr, "@keep").tag_as("@stop_q"),
+        end("Okay then, I'll wait here.").act(ACT_STOP_FOLLOW),
+        end("Okay, let's keep going!").tag_as("@keep"),
+
+        rand_from(shuchi_chats).tag_as("@chat"),
+        end("I love the smell of the ocean in the morning.", EMO_HAPPY).tag_as("@s_chat1"),
+        end("I wonder if I can make a new recipe with this.", EMO_NEUTRAL).tag_as("@s_chat2"),
+        end("I hope you don't mind me working here.", EMO_NEUTRAL).tag_as("@s_chat3"),
+        line("Yknow bestie, I kinda get why you like being small", EMO_HAPPY).tag_as("@s_chat4"),
+        end("Its because it makes you cute", EMO_SMUG),
+        end("The smell of fresh air is... refreshing", EMO_NEUTRAL).tag_as("@s_chat5"),
+
+
+        // end("Alright, let's battle!").tag_as("@fight").act(ACT_BATTLE),
+    };
+    constexpr DialogueNode dhenzel_nodes[] =
+    {
+        line("Hey, you!", EMO_ANGRY),
+        line("I heard you were looking for me.", EMO_HAPPY),
+        end("Well, here I am.").save_start("@menu"),
+
+        if_following("@stop_q").tag_as("@menu"),
+        ask3("What do you want?", "Follow me", "@follow_q", "Fight!", "@fight", "Nothing", "@end"),
+
+        ask_yn("Do you want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
+        end("Alright, let's go!").act(ACT_FOLLOW),
+        end("Okay, I'll stay here.").tag_as("@follow_no"),
+
+        ask_yn("Do you want me to stop following you?", nullptr, "@keep").tag_as("@stop_q"),
+        end("Okay then, I'll wait here.").act(ACT_STOP_FOLLOW),
+        end("Okay, let's keep going!").tag_as("@keep"),
+
+        end("Alright, let's battle!").tag_as("@fight").act(ACT_BATTLE),
+    };
 }
 
 #endif

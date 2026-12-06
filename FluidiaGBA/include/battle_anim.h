@@ -41,7 +41,7 @@ namespace battle
     constexpr int snep_basic_punch[5] = {30,31,32,33,34};
     constexpr int snep_basic_punch_offset = 5;
     constexpr int snep_counter[5] = {40,41,42,43,44};           // the counter stance
-    constexpr int snep_counter_offset = 0;                      // 0 = the same frames 40-44 facing left too. If the sheet has a separate
+    constexpr int snep_counter_offset = 5;                      // 0 = the same frames 40-44 facing left too. If the sheet has a separate
                                                                 // left version, put its offset here (careful: a frame that is not on the sheet crashes)
     constexpr int snep_grab[5] = {34,33,32,33,34};              // grabbing the attacker (facing left = +5 = 40,39,38,39,40)
     constexpr int snep_grab_offset = 5;

@@ -24,6 +24,8 @@ namespace
         { "Harue: ",  &bn::sprite_items::harue,   MAP_HOUSE,  5 * T,                   7 * T,                   10 * T, TRAIT_EXTROVERT,                  harue_nodes, 0, &har_fighter },
         { "Dain: ",   &bn::sprite_items::dain,    MAP_HOUSE,  7 * T,                   8 * T,                   10 * T, TRAIT_INTROVERT,                  dain_nodes,  0, &dain_fighter },
         { "Rodgey: ", &bn::sprite_items::rodgey, MAP_WORLD, 29*T, 13*T, 30*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL, rodgey_nodes, 0, &rodgey_fighter},
+        { "Shuchi: ", &bn::sprite_items::shuchi, MAP_WORLD3, world::pixel_w/2 + 60, world::pixel_h/2 + 60, 30*T, TRAIT_LAZY, shuchi_nodes, 0},
+        { "Dhenzel: ", &bn::sprite_items::dhenzel, MAP_WORLD3, world::pixel_w/2 + 30, world::pixel_h/2 + 70, 80*T, TRAIT_EXTROVERT, dhenzel_nodes, 0},
     };
     constexpr int npc_count = sizeof(npc_defs) / sizeof(npc_defs[0]);
 

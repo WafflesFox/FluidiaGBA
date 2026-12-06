@@ -38,6 +38,8 @@
 #include "bn_sprite_items_dain.h"
 #include "bn_sprite_items_rodgey.h"
 #include "bn_sprite_items_katana.h"
+#include "bn_sprite_items_shuchi.h"
+#include "bn_sprite_items_dhenzel.h"
 
 #include "bn_blending.h"
 #include "bn_sprite_items_ow_shadow.h"
