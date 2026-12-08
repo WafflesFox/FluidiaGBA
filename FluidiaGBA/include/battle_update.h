@@ -96,6 +96,8 @@
                         _phase = PH_DEBUG_MENU;
                         return;
                     }
+                    _fight.fs_locked = _fs_locked;
+                    if(_script && script_frame(text)) { return; }        // a scripted dialogue is open: the fight is paused
                     Input in[MAX_FIGHTERS] = {};
                     bool stepped = true;               // false on a frame where the sim did not advance (waiting for the peer)
                     bool rec_this_step = false;
@@ -196,7 +198,7 @@
                     else
                     {
                         const int ctrl = (_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0;
-                        const unsigned h_now = read_player_held();
+                        const unsigned h_now = _script ? script_mask(read_player_held()) : read_player_held();
                         in[ctrl] = expand_held(h_now, _rep_prev_h[0]);
                         _rep_prev_h[0] = h_now;
                         rec_p0 = uint16_t(h_now);
@@ -271,7 +273,7 @@
                             bool any_smash_ready = false;
                             for(int i = 0; i < 4; ++i)
                             {
-                                if(_fight.f[i].active && _fight.f[i].stats->final_smash_move != nullptr && _fight.f[i].smash >= SMASH_MAX && _fight.f[i].state != ST_KO)
+                                if(!_fight.fs_locked && _fight.f[i].active && _fight.f[i].stats->final_smash_move != nullptr && _fight.f[i].smash >= SMASH_MAX && _fight.f[i].state != ST_KO)
                                 {
                                     any_smash_ready = true;
                                 }
@@ -365,11 +367,18 @@
                         if(_replay_mode == RP_NONE) { _rep_rec.finalize(_fight.winner); }
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
-                        _phase = PH_RESULT;
+                        _phase = _script ? PH_SCRIPT_END : PH_RESULT;
                         _timer = RESULT_FRAMES;
                     }
                     break;
                 }
+
+                case PH_SCRIPT_END:
+                    if(script_end_frame(text)) { return; }
+                    _banner.clear();
+                    _float_text.clear();
+                    _phase = PH_RESULT;
+                    break;
 
                 case PH_DEBUG_MENU:
                     update_debug_menu(text);
@@ -406,7 +415,7 @@
                         if(_replay_mode == RP_NONE) { _rep_rec.finalize(_fight.winner); }
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
-                        _phase = PH_RESULT;
+                        _phase = _script ? PH_SCRIPT_END : PH_RESULT;
                         _timer = RESULT_FRAMES;
                     }
                     else

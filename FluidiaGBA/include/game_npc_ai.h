@@ -128,7 +128,29 @@ namespace
     {
         bool moving = false;
 
-        if(npc.following)
+        if(npc.errand >= 0)
+        {
+            int wc = 0;
+            const Warp* ws = map_warps(npc.map, wc);
+            if(npc.errand < wc)
+            {
+                const Warp& w = ws[npc.errand];
+                const int gx = w.tx * T + w.tw * T / 2;
+                const int gy = w.ty * T + w.th * T / 2 - FEET;
+                const int dx = gx - npc.x.integer();
+                const int dy = gy - npc.y.integer();
+                if(abs_int(dx) > 2 || abs_int(dy) > 2)
+                {
+                    const bool horizontal_first = abs_int(dx) > abs_int(dy);
+                    const int dir_x = dx < 0 ? LEFT : RIGHT;
+                    const int dir_y = dy < 0 ? UP : DOWN;
+                    npc.running = false;
+                    moving = npc_step(npc, all_npcs, horizontal_first ? dir_x : dir_y, 1, player_x, player_y, player_level, false);
+                    if(!moving) { moving = npc_step(npc, all_npcs, horizontal_first ? dir_y : dir_x, 1, player_x, player_y, player_level, false); }
+                }
+            }
+        }
+        else if(npc.following)
         {
             const int dx = player_x - npc.x.integer();
             const int dy = player_y - npc.y.integer();

@@ -10,18 +10,23 @@
 
 namespace
 {
-    void game_screen(bn::sprite_text_generator& text)
+    void game_screen(bn::sprite_text_generator& text, int mode)
     {
-        bn::fixed x = 7 * T;
-        bn::fixed y = 11 * T;
-        int current_map = MAP_HOUSE;
+        bn::fixed x = 12 * T + 8;
+        bn::fixed y = 16 * T;
+        int current_map = MAP_FOREST;
         int player_level = 0;
         phone::GameClock clock;
         int last_saved_hour = clock.hour();
         init_npc_saves();
         init_object_saves();
         int saved_map, saved_x, saved_y, saved_level, saved_clock;
-        if(load_game(saved_map, saved_x, saved_y, saved_level, saved_clock))
+        if(mode == MODE_NEW_STORY)
+        {
+            // a brand new story: g_profile already holds the character the player made (character_creator)
+            player_level = map_default_level(current_map, x.integer(), y.integer() + FEET);
+        }
+        else if(load_game(saved_map, saved_x, saved_y, saved_level, saved_clock))
         {
             current_map = saved_map;
             x = saved_x;
@@ -32,9 +37,19 @@ namespace
         }
         else
         {
+            profile_defaults();
             player_level = map_default_level(current_map, x.integer(), y.integer() + FEET);
         }
-
+        if(mode == MODE_LOBBY)
+        {
+            // the battle lobby: a room of its own, nobody follows you, nothing is saved
+            current_map = MAP_LOBBY;
+            x = 9 * T + 8;
+            y = 8 * T;
+            player_level = 0;
+            for(int i = 0; i < npc_count; ++i) { npc_save[i].following = false; }
+        }
+        battle::g_player_name = g_profile.name;
 
         bn::vector<bn::sprite_ptr, 32> text_sprites;
         bn::vector<bn::sprite_ptr, 32> pause_text_sprites;
@@ -55,9 +70,11 @@ namespace
         int timer = 0;
         int shown = first_frame(dir, false);
         bn::sprite_ptr waffle = bn::sprite_items::waffle.create_sprite(0, 0, shown);
-        bn::sprite_palette_ptr waffle_pal = waffle.palette();
+        bn::sprite_palette_ptr waffle_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
+        recolor_fox_palette(waffle_pal, g_profile);          // Elliot's colors
+        waffle.set_palette(waffle_pal);
         waffle.set_bg_priority(1); // frontshot the tree (between the ground and the roofs)
-        bool paused = true;
+        bool paused = false;
 
         const int feet = 12;   // check the ground at the players feet, not the middle of the sprite
         
@@ -81,7 +98,8 @@ namespace
         BN_DATA_EWRAM static battle::Battle battle_ui;
         static const battle::StageDef* const replay_stages[MAP_COUNT] =
         {
-            &world_stage, &world2_stage, &house_stage, &world3_stage,
+            &forest_stage, &town_stage, &interior_stage, &interior_stage, &interior_stage, &interior_stage, &interior_stage,
+            &interior_stage, &interior_stage, &interior_stage, &interior_stage,
         };
         battle_ui.set_replay_catalog(playable_fighters, playable_count, replay_stages, MAP_COUNT);
         bool debug_mode = false;
@@ -160,11 +178,108 @@ namespace
         int trans_dir = DOWN;                    // the way the player was facing when it started
         bn::fixed trans_pos = 0;                 // 0 = the block covers the whole screen
         int battle_npc = -1;
-        int active_btl_map = MAP_WORLD;                     // >= 0: the wipe that is closing is the start of a battle against this NPC
+        int active_btl_map = MAP_FOREST;                     // >= 0: the wipe that is closing is the start of a battle against this NPC
         // bool snepTalked = false;
         // DEBUGGING THE TEXT BOX
         // bn::vector<bn::sprite_ptr, 8> test_sprites;
         // text.generate(0, -40, "TEST", test_sprites);
+
+        auto render_ow = [&](bn::fixed fx, bn::fixed fy, bool ow_frozen, bool moving, bool running)
+        {
+                // ---- camera: follows the player, stops at the edges of the current map ----
+                const int map_w = map_width(current_map);
+                const int map_h = map_height(current_map);
+                const int player_prio = map_bg_priority(current_map, x.integer(), y.integer() + feet, player_level);
+                const int remote_lvl = map_default_level(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet);
+                const int remote_prio = map_bg_priority(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet, remote_lvl);
+
+                ow_fx.update(fx, fy, dir, moving, running, map_w, map_h, npcs,
+                             player_prio, current_map,
+                             net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map,
+                             remote_draw_x, remote_draw_y, remote_prio, ow_frozen);
+
+                const int icx = ow_fx.cam_x.integer();
+                const int icy = ow_fx.cam_y.integer();
+                ow_map.update(icx, icy);
+                ow_trees.update(current_map, icx, icy);
+                if(!ow_frozen) { ++ow_anim_tick; }
+                ow_objects.update(current_map, icx, icy, ow_anim_tick);
+
+                waffle.set_position(x - icx, y - icy);
+                waffle.set_bg_priority(player_prio);
+                waffle.set_z_order(-(y.integer() + feet));
+
+                for(Npc& n : npcs)
+                {
+                    n.sprite.set_visible(true);
+                    n.sprite.set_position(n.x - icx, n.y - icy);
+                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.x.integer(), n.y.integer() + feet, n.level));
+                    n.sprite.set_z_order(-(n.y.integer() + feet));
+                }
+
+                if(net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map)
+                {
+                    if(abs_int(net_session.remote_x - remote_draw_x.integer()) > 48 ||
+                       abs_int(net_session.remote_y - remote_draw_y.integer()) > 48)
+                    {
+                        remote_draw_x = net_session.remote_x;
+                        remote_draw_y = net_session.remote_y;
+                    }
+                    else
+                    {
+                        remote_draw_x += (bn::fixed(net_session.remote_x) - remote_draw_x) / 3;
+                        remote_draw_y += (bn::fixed(net_session.remote_y) - remote_draw_y) / 3;
+                    }
+                    if(net_session.remote_moving)
+                    {
+                        if(++remote_anim_timer >= (net_session.remote_running ? 5 : 8))
+                        {
+                            remote_anim_timer = 0;
+                            remote_step = (remote_step + 1) % 4;
+                        }
+                    }
+                    else { remote_step = 0; remote_anim_timer = 0; }
+                    if(!remote_waffle)
+                    {
+                        remote_waffle = bn::sprite_items::waffle.create_sprite(0, 0, remote_shown);
+                        remote_waffle->set_bg_priority(1);
+                        if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 64)
+                        {
+                            remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
+                            remote_pal->set_fade(bn::color(6, 18, 31), 0.35);
+                        }
+                        if(remote_pal) { remote_waffle->set_palette(*remote_pal); }
+                    }
+                    const int rwanted = first_frame(net_session.remote_dir, net_session.remote_running) + walk_cycle[remote_step];
+                    if(rwanted != remote_shown)
+                    {
+                        remote_shown = rwanted;
+                        remote_waffle->set_tiles(bn::sprite_items::waffle.tiles_item(), rwanted);
+                    }
+                    remote_waffle->set_visible(true);
+                    remote_waffle->set_position(remote_draw_x - icx, remote_draw_y - icy);
+                    remote_waffle->set_bg_priority(remote_prio);
+                    remote_waffle->set_z_order(-(remote_draw_y.integer() + feet));
+                }
+                else { remote_waffle.reset(); }
+        };
+
+        // rules for every fight outside the scripted ones: story = Elliot's colors + Final Smash locked until the story opens it
+        auto prep_battle = [&](bool story_rules)
+        {
+            battle_ui.set_script(nullptr);
+            battle_ui.set_fs_locked(story_rules && !has_flag(SF_FINAL_SMASH_OPEN));
+            battle::g_player_recolor = story_rules ? battle_player_recolor : nullptr;
+            battle::g_player_name = g_profile.name;
+        };
+
+        #include "game_story_run.h"
+
+        if(mode == MODE_NEW_STORY)
+        {
+            clock.minutes = 17 * 60 + 30;           // the story starts in the late afternoon (it "gets dark" at the end of the chapter)
+            run_cutscene(CUT_INTRO, true);
+        }
 
         while(true)
         {
@@ -246,6 +361,7 @@ namespace
                         move_blocks(blocks, RIGHT, 0);
                         active_btl_map = dbg_req.stage;
                         play_battle_music(music, dbg_req.stage);
+                        prep_battle(false);
                         battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint,
                                               map_night_affected(dbg_req.stage) ? current_tod() : 0);
                         const battle::FighterDef* p1_ally = (dbg_req.p1_ally >= 0 && dbg_req.p1_ally < playable_count) ? playable_fighters[dbg_req.p1_ally] : nullptr;
@@ -267,6 +383,7 @@ namespace
                             move_blocks(blocks, RIGHT, 0);
                             active_btl_map = hdr.stage_idx;
                             play_battle_music(music, hdr.stage_idx);
+                            prep_battle(false);
                             battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint,
                                                   map_night_affected(hdr.stage_idx) ? current_tod() : 0);
                             if(battle_ui.start_replay(rep_req.slot, rep_req.highlight_only, blocks, text, &waffle_fighter))
@@ -309,7 +426,8 @@ namespace
                     text.set_center_alignment();
                 }
             }
-            else if(bn::keypad::l_pressed() && !bn::keypad::select_held() && !bn::keypad::r_held() && !paused && trans_phase == 0 && !talk.active())
+            else if(bn::keypad::l_pressed() && !bn::keypad::select_held() && !bn::keypad::r_held() && !paused && trans_phase == 0 && !talk.active() &&
+                    (has_flag(SF_HAS_PHONE) || mode == MODE_LOBBY || debug_mode))      // the phone is locked until Waffles gives it to you
             {
                 ow_map.unload();
                 ow_trees.clear();
@@ -530,7 +648,7 @@ namespace
                     if(!talk.active())
                     {
                         last_saved_hour = clock.hour();
-                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
+                        if(mode != MODE_LOBBY) { save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes); }
                     }
                     if(!talk.active() && talk.battle_npc >= 0)
                     {
@@ -684,6 +802,7 @@ namespace
                             active_btl_map = btl_map;
                             play_battle_music(music, btl_map);
                             battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(btl_map) ? current_tod() : 0);
+                            prep_battle(false);
                             battle_ui.start(*playable_fighters[p1_pick], *playable_fighters[p2_pick], map_stage(btl_map),
                                             blocks, text, btl_seed, nullptr, battle::Buff(), nullptr, false,
                                             &net_session, net_session.my_id, &waffle_fighter);
@@ -790,6 +909,7 @@ namespace
                             dbg_lvl_text.clear();
                         }
                         battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(current_map) ? current_tod() : 0);
+                        prep_battle(mode != MODE_LOBBY);
                         battle_ui.start(waffle_fighter, *foe.fight, map_stage(current_map), blocks, text, unsigned(random_int(60000) + 1), partner, buff, bystander, debug_mode, nullptr, -1, &waffle_fighter);
                         if(debug_mode) { battle_ui.set_cpu_skill(cpu_skill); }
                         battle_npc = -1;
@@ -804,7 +924,7 @@ namespace
                         y = w.dest_y;
                         player_level = map_default_level(current_map, x.integer(), y.integer() + feet);
                         last_saved_hour = clock.hour();
-                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
+                        if(mode != MODE_LOBBY) { save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes); }
 
                         ow_map.unload();
                         ow_trees.clear();
@@ -839,85 +959,18 @@ namespace
                     }
                 }
 
+                if(!battle_ui.active() && !paused && !phone_ui.active() && !talk.active() && trans_phase == 0 && net_prompt == NP_NONE)
+                {
+                    roam_tick();                              // NPCs walking in and out of their houses
+                    if(story_poll()) { continue; }            // a story trigger started a cutscene
+                }
+
                 if(!battle_ui.active())       // (the overworld is gone on the frame a battle starts)
                 {
-                // ---- camera: follows the player, stops at the edges of the current map ----
-                const int map_w = map_width(current_map);
-                const int map_h = map_height(current_map);
-                const bool ow_frozen = paused || phone_ui.active() || talk.active() || trans_phase != 0;
-                const int player_prio = map_bg_priority(current_map, x.integer(), y.integer() + feet, player_level);
-                const int remote_lvl = map_default_level(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet);
-                const int remote_prio = map_bg_priority(current_map, remote_draw_x.integer(), remote_draw_y.integer() + feet, remote_lvl);
-
-                ow_fx.update(x, y, dir, moving, running, map_w, map_h, npcs,
-                             player_prio, current_map,
-                             net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map,
-                             remote_draw_x, remote_draw_y, remote_prio, ow_frozen);
-
-                const int icx = ow_fx.cam_x.integer();
-                const int icy = ow_fx.cam_y.integer();
-                ow_map.update(icx, icy);
-                ow_trees.update(current_map, icx, icy);
-                if(!ow_frozen) { ++ow_anim_tick; }
-                ow_objects.update(current_map, icx, icy, ow_anim_tick);
-
-                waffle.set_position(x - icx, y - icy);
-                waffle.set_bg_priority(player_prio);
-                waffle.set_z_order(-(y.integer() + feet));
-
-                for(Npc& n : npcs)
                 {
-                    n.sprite.set_visible(true);
-                    n.sprite.set_position(n.x - icx, n.y - icy);
-                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.x.integer(), n.y.integer() + feet, n.level));
-                    n.sprite.set_z_order(-(n.y.integer() + feet));
+                    const bool ow_frozen_now = paused || phone_ui.active() || talk.active() || trans_phase != 0;
+                    render_ow(x, y, ow_frozen_now, moving, running);
                 }
-
-                if(net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map)
-                {
-                    if(abs_int(net_session.remote_x - remote_draw_x.integer()) > 48 ||
-                       abs_int(net_session.remote_y - remote_draw_y.integer()) > 48)
-                    {
-                        remote_draw_x = net_session.remote_x;
-                        remote_draw_y = net_session.remote_y;
-                    }
-                    else
-                    {
-                        remote_draw_x += (bn::fixed(net_session.remote_x) - remote_draw_x) / 3;
-                        remote_draw_y += (bn::fixed(net_session.remote_y) - remote_draw_y) / 3;
-                    }
-                    if(net_session.remote_moving)
-                    {
-                        if(++remote_anim_timer >= (net_session.remote_running ? 5 : 8))
-                        {
-                            remote_anim_timer = 0;
-                            remote_step = (remote_step + 1) % 4;
-                        }
-                    }
-                    else { remote_step = 0; remote_anim_timer = 0; }
-                    if(!remote_waffle)
-                    {
-                        remote_waffle = bn::sprite_items::waffle.create_sprite(0, 0, remote_shown);
-                        remote_waffle->set_bg_priority(1);
-                        if(!remote_pal && bn::sprite_palettes::available_colors_count() >= 64)
-                        {
-                            remote_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
-                            remote_pal->set_fade(bn::color(6, 18, 31), 0.35);
-                        }
-                        if(remote_pal) { remote_waffle->set_palette(*remote_pal); }
-                    }
-                    const int rwanted = first_frame(net_session.remote_dir, net_session.remote_running) + walk_cycle[remote_step];
-                    if(rwanted != remote_shown)
-                    {
-                        remote_shown = rwanted;
-                        remote_waffle->set_tiles(bn::sprite_items::waffle.tiles_item(), rwanted);
-                    }
-                    remote_waffle->set_visible(true);
-                    remote_waffle->set_position(remote_draw_x - icx, remote_draw_y - icy);
-                    remote_waffle->set_bg_priority(remote_prio);
-                    remote_waffle->set_z_order(-(remote_draw_y.integer() + feet));
-                }
-                else { remote_waffle.reset(); }
                 }
             }
 
@@ -966,7 +1019,7 @@ namespace
                     if(trans_phase == 0 && clock.hour() != last_saved_hour)
                     {
                         last_saved_hour = clock.hour();
-                        save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes);
+                        if(mode != MODE_LOBBY) { save_game(current_map, x.integer(), y.integer(), player_level, clock.minutes); }
                     }
                 }
                 const int icx = ow_fx.cam_x.integer();

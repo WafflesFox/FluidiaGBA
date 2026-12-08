@@ -15,19 +15,24 @@ namespace
     //     (its sheet needs the same frame layout as the others, because first_frame() is shared)
     //  2. write its dialogue like snep_nodes above (an enum of node names, choice arrays, a nodes array)
     //  3. add one line to this table
+    // Interior spawn = tile * T + 8.  home_map (last column) = the house they live in: they start inside and walk out on their own.
+    // Shuchi / Paolo have no home_map: they stay in the bar (Shuchi at the counter, Paolo sitting on his stool).
+    #define P &bn::sprite_items::ow_portraits
+    enum { NPC_FILIP, NPC_WAFFLES, NPC_UMBREON, NPC_HARUE, NPC_DAIN, NPC_RODGEY, NPC_SHUCHI, NPC_DHENZEL, NPC_PAOLO };
     constexpr NpcDef npc_defs[] =
     {
-        //  name       sprite                    map        x                        y                      wander    traits          nodes       start
-        { "Filip:",   &bn::sprite_items::snep,    MAP_WORLD,  world::pixel_w / 2 + 88, world::pixel_h / 2 + 8,  48 * T, TRAIT_EXTROVERT,                  snep_nodes,  0, &snep_fighter },
-        { "Waffles:", &bn::sprite_items::waffle,  MAP_WORLD,  world::pixel_w / 2 + 50, world::pixel_h / 2 + 10, 90 * T, TRAIT_PLAYFUL | TRAIT_INTROVERT,  fox_nodes,   0, &waffle_fighter },
-        { "Umbreon:", &bn::sprite_items::umbreon, MAP_WORLD2, world::pixel_w / 2 + 50, world::pixel_h / 2 + 30, 30 * T, TRAIT_LAZY | TRAIT_WALKER,        umb_nodes,   0, &umb_fighter },
-        { "Harue: ",  &bn::sprite_items::harue,   MAP_HOUSE,  5 * T,                   7 * T,                   10 * T, TRAIT_EXTROVERT,                  harue_nodes, 0, &har_fighter },
-        { "Dain: ",   &bn::sprite_items::dain,    MAP_HOUSE,  7 * T,                   8 * T,                   10 * T, TRAIT_INTROVERT,                  dain_nodes,  0, &dain_fighter },
-        { "Rodgey: ", &bn::sprite_items::rodgey, MAP_WORLD, 29*T, 13*T, 30*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL, rodgey_nodes, 0, &rodgey_fighter},
-        { "Shuchi: ", &bn::sprite_items::shuchi, MAP_WORLD3, world::pixel_w/2 + 60, world::pixel_h/2 + 60, 30*T, TRAIT_LAZY, shuchi_nodes, 0},
-        { "Dhenzel: ", &bn::sprite_items::dhenzel, MAP_WORLD3, world::pixel_w/2 + 30, world::pixel_h/2 + 70, 80*T, TRAIT_EXTROVERT, dhenzel_nodes, 0},
-        { "Paolo: ", &bn::sprite_items::jerknpc, MAP_WORLD3, world::pixel_w/2 + 20, world::pixel_h/2 + 80, 0, TRAIT_INTROVERT, paolo_nodes, 0},
+        //  name        sprite                     map               x         y        wander  traits                           nodes        start fight          portrait home_map
+        { "Filip:",    &bn::sprite_items::snep,    MAP_HOME_FILIP,   8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT,                   snep_nodes,   0, &snep_fighter,   P, MAP_HOME_FILIP },
+        { "Waffles:",  &bn::sprite_items::waffle,  MAP_HOME_WAFFLES, 8*T+8,  6*T+8,   40*T, TRAIT_PLAYFUL | TRAIT_INTROVERT,   fox_nodes,    0, &waffle_fighter, P, MAP_HOME_WAFFLES },
+        { "Umbreon:",  &bn::sprite_items::umbreon, MAP_HOME_UMBREON, 8*T+8,  6*T+8,   30*T, TRAIT_LAZY | TRAIT_WALKER,         umb_nodes,    0, &umb_fighter,    P, MAP_HOME_UMBREON },
+        { "Harue: ",   &bn::sprite_items::harue,   MAP_HOME_HARUE,   8*T+8,  6*T+8,   30*T, TRAIT_EXTROVERT,                   harue_nodes,  0, &har_fighter,    P, MAP_HOME_HARUE },
+        { "Dain: ",    &bn::sprite_items::dain,    MAP_HOME_DAIN,    8*T+8,  6*T+8,   30*T, TRAIT_INTROVERT,                   dain_nodes,   0, &dain_fighter,   P, MAP_HOME_DAIN },
+        { "Rodgey: ",  &bn::sprite_items::rodgey,  MAP_HOME_RODGEY,  8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL,   rodgey_nodes, 0, &rodgey_fighter, P, MAP_HOME_RODGEY },
+        { "Shuchi: ",  &bn::sprite_items::shuchi,  MAP_BAR,          8*T+8,  4*T+8,   0,    TRAIT_LAZY,                        shuchi_nodes, 0, nullptr,         P },
+        { "Dhenzel: ", &bn::sprite_items::dhenzel, MAP_HOME_DHENZEL, 8*T+8,  6*T+8,   30*T, TRAIT_EXTROVERT,                   dhenzel_nodes,0, nullptr,         P, MAP_HOME_DHENZEL },
+        { "Paolo: ",   &bn::sprite_items::jerknpc, MAP_BAR,          7*T+8,  7*T+4,   0,    TRAIT_INTROVERT,                   paolo_nodes,  0, nullptr,         P },
     };
+    #undef P
     constexpr int npc_count = sizeof(npc_defs) / sizeof(npc_defs[0]);
 
     // -------------------------------- PART 2: MACHINERY --------------------------------
@@ -118,6 +123,7 @@ namespace
         bool following;                // true = walks after the player
         bool running;                  // followers run when the player gets too far
         int level;
+        int errand = -1;               // >= 0: walking to the door (index into the map's warps) to leave the map (game_roam.h)
 
         Npc(int npc_id) :
             id(npc_id),

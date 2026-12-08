@@ -127,8 +127,8 @@ namespace
         {
             unload();
             const MapDef& m = map_def(map_id);
-            _map_w = m.tiles_w * T;
-            _map_h = m.tiles_h * T;
+            _map_w = m.tilemap->tiles_w * T;
+            _map_h = m.tilemap->tiles_h * T;
 
             if(m.tilemap)
             {

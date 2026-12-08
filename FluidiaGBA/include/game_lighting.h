@@ -24,10 +24,13 @@ namespace
         bool flicker;
     };
 
+    // lamp posts of the town plaza (they glow at dusk / night). Pixel position = tile * 16 + 8.
     constexpr LightDef world_lights[] =
     {
-        { MAP_WORLD,  456,  312, 0,  92, bn::color(31, 24,  6), true },
-        { MAP_WORLD,  568,  504, 0,  52, bn::color( 4, 11, 31), false },
+        { MAP_TOWN, 22 * 16 + 8, 16 * 16 + 4, 0, 56, bn::color(31, 26, 10), false },
+        { MAP_TOWN, 35 * 16 + 8, 16 * 16 + 4, 0, 56, bn::color(31, 26, 10), false },
+        { MAP_TOWN, 22 * 16 + 8, 27 * 16 + 4, 0, 56, bn::color(31, 26, 10), false },
+        { MAP_TOWN, 35 * 16 + 8, 27 * 16 + 4, 0, 56, bn::color(31, 26, 10), false },
     };
     constexpr int world_light_count = sizeof(world_lights) / sizeof(world_lights[0]);
 

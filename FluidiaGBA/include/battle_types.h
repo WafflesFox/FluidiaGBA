@@ -7,6 +7,7 @@
 #include "bn_regular_bg_item.h"
 #include "bn_affine_bg_item.h"
 #include "battle_logic.h"
+#include "bn_sprite_palette_ptr.h"
 
 namespace battle
 {
@@ -47,6 +48,12 @@ namespace battle
         int16_t light_y = 96;
         uint8_t light_radius = 0;
     };
+
+    // ---- story hooks (set by the game, see game_play.h) ----
+    // g_player_recolor: applied to the palette of fighter 0 when it is drawn with the Waffles sheet (Elliot's colors).
+    // g_player_name: the name the scripts print for "@player".
+    inline void (*g_player_recolor)(bn::sprite_palette_ptr&) = nullptr;
+    inline const char* g_player_name = "Elliot";
 
     // ---- things main.cpp can react to (sound effects) ----
     enum : unsigned

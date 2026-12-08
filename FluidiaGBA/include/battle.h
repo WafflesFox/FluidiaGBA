@@ -112,9 +112,14 @@ namespace battle
         BN_DATA_EWRAM bn::fixed fs_slice_y_buf[bn::display::height()];
     }
 
+    #include "battle_script.h"
+
     class Battle
     {
     public:
+        // ---- scripted fights (battle_script.h): call before start(). nullptr = a normal fight ----
+        void set_script(BattleScript* script) { _script = script; _sctx = ScriptCtx(); _dlg_open = false; _script_started = false; }
+        void set_fs_locked(bool locked) { _fs_locked = locked; }
         unsigned events = 0;                       // EV_... flags of the frame that just ran
 
         bool active() const { return _phase != PH_OFF; }
@@ -292,7 +297,7 @@ namespace battle
         }
 
     private:
-        enum Phase { PH_OFF, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING, PH_DEBUG_MENU, PH_NET_SYNC, PH_HL_WIPE_IN, PH_HL_PREP, PH_HL_OPEN, PH_HL_WIPE_OUT, PH_SAVE_PROMPT };
+        enum Phase { PH_OFF, PH_SCRIPT_END, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING, PH_DEBUG_MENU, PH_NET_SYNC, PH_HL_WIPE_IN, PH_HL_PREP, PH_HL_OPEN, PH_HL_WIPE_OUT, PH_SAVE_PROMPT };
         enum ReplayMode { RP_NONE = 0, RP_PLAY_HIGHLIGHT, RP_PLAY_SAVED };
 
         // ================================================================================
@@ -387,6 +392,22 @@ namespace battle
         bn::fixed _shake = 0;
 
         const StageDef* _stage = nullptr;
+        BattleScript* _script = nullptr;
+        ScriptCtx _sctx;
+        bool _script_started = false;
+        bool _fs_locked = false;
+        bool _dlg_open = false;
+        unsigned _script_prev_held = 0;
+        bn::vector<bn::sprite_ptr, 4> _dlg_box;
+        bn::vector<bn::sprite_ptr, 72> _dlg_text;
+        bn::vector<bn::sprite_ptr, 56> _float_text;
+        int _float_timer = 0;
+        int _dlg_page = 0, _dlg_pages = 1, _dlg_lines = 0;
+        bool _dlg_pause = false;
+        int _dlg_reveal = 0, _dlg_tick = 0, _dlg_hold = 0;
+        unsigned _act_prev[MAX_FIGHTERS] = {};
+        int _dlg_start[12] = {}, _dlg_len[12] = {};
+        #include "battle_script_run.h"
         const FighterDef* _player = nullptr;
         const FighterDef* _enemy = nullptr;
         const FighterDef* _partner = nullptr;

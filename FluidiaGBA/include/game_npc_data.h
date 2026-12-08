@@ -267,6 +267,7 @@ namespace
         int start_node;
         const battle::FighterDef* fight = nullptr;
         const bn::sprite_item* portrait = &bn::sprite_items::ow_portraits;
+        int home_map = -1;      // >= 0: this NPC lives in that house and wanders in and out of it (see game_roam.h)
     };
 
     // ---- DIALOGUES ----
@@ -275,7 +276,8 @@ namespace
 
     constexpr DialogueNode rodgey_nodes[] =
     {
-        line("Yo Waffles!! Look at the view up here!", EMO_HAPPY),
+        line("Hey, its nice to see some new face around here", EMO_HAPPY),
+        line("The name's Rodgey, nice to meet ya buddy!"),
         end("Come hang out whenever ya want!").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
@@ -302,23 +304,23 @@ namespace
 
     constexpr DialogueNode snep_nodes[] =
     {
-        line("Babe."),
-        line("Why did you trap me in a GBA game?! Look how cozy this new plaza is though...", EMO_SHOCK),
-        line("Im so gonna date you later.", EMO_SMUG),
-        line("No one can see us here right?"),
+        line("Hmm Oh? Hii, the name's Twpiii"),
+        line("Didn't think I'd see a new face around here!", EMO_SHOCK),
+        line("Wait", EMO_SMUG),
+        line("I don't know how I got here either"),
         line("..."),
-        line("Unless you upload the footage of this game."),
+        line("My boyfriend Waffles probably brought me here somehow"),
         ask2("Are you okay?", "Yes", "@ok_yes", "Not really", "@ok_no"),
 
-        end("Good. I was worried.", EMO_HAPPY).tag_as("@ok_yes").save_start("@menu"),
-        end("Aw... I'm here for you.", EMO_SAD).tag_as("@ok_no").save_start("@menu"),
+        end("Thats nice to hear", EMO_HAPPY).tag_as("@ok_yes").save_start("@menu"),
+        end("Oh no, that's okay. maybe exploring the island will help", EMO_SAD).tag_as("@ok_no").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
         ask3("Need anything?", "Follow me", "@follow_q", "Chat", "@chat", "Fight", "@fight"),
 
         rand_from(snep_chats).tag_as("@chat"),
-        end("Just enjoying the breeze with you.", EMO_HAPPY).tag_as("@chat1"),
-        end("Don't forget to check your phone clock!", EMO_SMUG).tag_as("@chat2"),
+        end("Just enjoying the breeze", EMO_HAPPY).tag_as("@chat1"),
+        end("I wonder what my boyfriend is up to", EMO_SMUG).tag_as("@chat2"),
         end("Whenever you wanna spar, just say the word!", EMO_NEUTRAL).tag_as("@chat3"),
 
         ask_yn("Huh, want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
@@ -335,12 +337,13 @@ namespace
 
     constexpr DialogueNode fox_nodes[] =
     {
-        line("Woah!", EMO_SHOCK),
-        line("You're Me! I'm You! How did two Waffles end up in the same plaza?", EMO_SHOCK),
-        end("Well hi there cutie!", EMO_HAPPY).save_start("@menu"),
+        line("Huh, you don't know where to go?", EMO_SHOCK),
+        line("Oh right!, w-well, theres actually no where to go yet", EMO_NEUTRAL),
+        line("This Game isn't finished yet, so you can just explore the island for now", EMO_HAPPY),
+        end("Make sure to follow me on Instagram for more updates hehe", EMO_HAPPY).save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
-        ask3("What's up, me?", "Follow", "@follow_q", "Fight", "@fight_q", "Nothing", "@end"),
+        ask3("What's up, @player?", "Follow", "@follow_q", "Fight", "@fight_q", "Nothing", "@end"),
 
         ask_yn("Huh, want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
         end("Oh, Okay. Lets go :3").act(ACT_FOLLOW),
@@ -350,17 +353,17 @@ namespace
         end("Okay then, Unfollowed!").act(ACT_STOP_FOLLOW),
         end("Okay, lets gooo uwu!").tag_as("@keep"),
 
-        ask2("Fight? Me versus me!", "Lets try", nullptr, "Nope", "@end").tag_as("@fight_q"),
-        end("Im gonna wet you. Literally uwu").act(ACT_BATTLE),
+        ask2("Fight?", "Lets try", nullptr, "Nope", "@end").tag_as("@fight_q"),
+        end("Alright, lets do this!").act(ACT_BATTLE),
     };
 
     constexpr DialogueNode umb_nodes[] =
     {
-        line("Wsg Waffles owo"),
-        line("I'm just chilling in this forest."),
-        end("I'm thinking of practicing my Dark Magic.").save_start("@rest"),
+        line("Oh, who are you?"),
+        line("@player?, well nice to meet you! Im Umbreon owo"),
+        end("I've never seen you around the island before").save_start("@rest"),
 
-        end("Still working on it owo").tag_as("@rest").save_start("@menu"),
+        end("Hey there").tag_as("@rest").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
         // line("Do you know a better place for me"),
@@ -380,64 +383,47 @@ namespace
 
     constexpr DialogueNode harue_nodes[] =
     {
-        line("Heyya Son, Good day!"),
-        line("I cant wait to fight soon."),
-        end("Just polishing my ol weapon yknow?").save_start("@menu"),
+        line("Heyya Son!..... wait"),
+        line("You're not my son, but you sure does look like him!", EMO_SHOCK),
+        end("Well, welcome to the island @player!").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
-        ask3("Huh, want to show me something?", "Yes, Dad", nullptr, "Fight!", "@fight", "Nah", "@nah"),
+        ask3("Huh, want to show me something?", "Yes", nullptr, "Fight!", "@fight", "Nah", "@nah"),
         end("Oh, lead the way son!").act(ACT_FOLLOW),
         end("Goodluck out there.").tag_as("@nah"),
 
-        ask3("Is that all, Son?", "Yeah..", nullptr, "Fight!", "@fight", "Not yet.", "@keep").tag_as("@stop_q"),
+        ask3("Is that all?", "Yeah..", nullptr, "Fight!", "@fight", "Not yet.", "@keep").tag_as("@stop_q"),
         end("That was fun.").act(ACT_STOP_FOLLOW),
         end("Okie dokie then. Lead the way!").tag_as("@keep"),
 
-        end("Alright son, show me what you got!").tag_as("@fight").act(ACT_BATTLE),
+        end("Alright, show me what you got!").tag_as("@fight").act(ACT_BATTLE),
     };
 
     constexpr DialogueNode dain_nodes[] =
     {
-        line("Hey Son, How are you? hm?"),
-        line("Just cooking up meal for us."),
-        end("I cant wait to support you on your journey.").save_start("@menu"),
+        line("Hm? I dont recognize you"),
+        line("@player? Well, welcome to the island!"),
+        end("I hope you enjoy your stay here").save_start("@menu"),
 
-        if_following("@stop_q").tag_as("@menu"),
-        ask3("Hm? follow you?", "Yes, Dad", nullptr, "Fight!", "@fight", "Nah", "@nah"),
-        end("Mm okie, go").act(ACT_FOLLOW),
-        end("Goodluck out there.").tag_as("@nah"),
-
-        ask3("Is that all, Son?", "Yeah..", nullptr, "Fight!", "@fight", "Not yet.", "@keep").tag_as("@stop_q"),
-        end("That was fun.").act(ACT_STOP_FOLLOW),
-        end("Okie dokie, let's keep going!").tag_as("@keep"),
-
-        end("Alright son, show me your cooking!").tag_as("@fight").act(ACT_BATTLE),
+        end("I cant talk much, my dialogue is still under construction").tag_as("@menu"),
     };
 
     constexpr const char* shuchi_chats[] = { "@s_chat1", "@s_chat2", "@s_chat3", "@s_chat4","@s_chat5" };
     constexpr DialogueNode shuchi_nodes[] =
     {
-        line("Heyya Bestia, How are you?", EMO_HAPPY),
+        line("Welcome to the bar, how may I serve you?", EMO_HAPPY),
         line("I can't wait for your game to finish, I do need my workplace now...", EMO_NEUTRAL),
         end("Well anyways...").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
-        ask3("Whats up?", "Follow me", "@follow_q", "Chat", "@chat", "Nothing", "@end"),
-
-        ask_yn("Do you want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
-        end("Alright, let's go!").act(ACT_FOLLOW),
-        end("Okay, I'll stay here.").tag_as("@follow_no"),
-
-        ask_yn("Do you want me to stop following you?", nullptr, "@keep").tag_as("@stop_q"),
-        end("Okay then, I'll wait here.").act(ACT_STOP_FOLLOW),
-        end("Okay, let's keep going!").tag_as("@keep"),
+        ask2("Whats up?", "Chat", "@chat", "Nothing", "@end"),
 
         rand_from(shuchi_chats).tag_as("@chat"),
         end("I love the smell of the ocean in the morning.", EMO_HAPPY).tag_as("@s_chat1"),
         end("I wonder if I can make a new recipe with this.", EMO_NEUTRAL).tag_as("@s_chat2"),
         end("I hope you don't mind me working here.", EMO_NEUTRAL).tag_as("@s_chat3"),
-        line("Yknow bestie, I kinda get why you like being small", EMO_HAPPY).tag_as("@s_chat4"),
-        end("Its because it makes you cute", EMO_SMUG),
+        line("Yknow, im gonna be a shop when the game finishes", EMO_HAPPY).tag_as("@s_chat4"),
+        end("Im gonna sell a lot of drugs", EMO_SMUG),
         end("The smell of fresh air is... refreshing", EMO_NEUTRAL).tag_as("@s_chat5"),
 
 
@@ -450,7 +436,7 @@ namespace
         end("Well, here I am.").save_start("@menu"),
 
         if_following("@stop_q").tag_as("@menu"),
-        ask3("What do you want?", "Follow me", "@follow_q", "Fight!", "@fight", "Nothing", "@end"),
+        ask2("What do you want?", "Follow me", "@follow_q", "Nothing", "@end"),
 
         ask_yn("Do you want me to follow you?", nullptr, "@follow_no").tag_as("@follow_q"),
         end("Alright, let's go!").act(ACT_FOLLOW),
@@ -459,8 +445,6 @@ namespace
         ask_yn("Do you want me to stop following you?", nullptr, "@keep").tag_as("@stop_q"),
         end("Okay then, I'll wait here.").act(ACT_STOP_FOLLOW),
         end("Okay, let's keep going!").tag_as("@keep"),
-
-        end("Alright, let's battle!").tag_as("@fight").act(ACT_BATTLE),
     };
     constexpr DialogueNode paolo_nodes[] =
     {

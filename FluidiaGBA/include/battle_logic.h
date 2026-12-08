@@ -580,6 +580,7 @@ namespace battle
         bool no_katana = false;
         int hitlag = 0;                 // frames left frozen after hitting / being hit
         bool lag_shake = false;         // true on the victim only (drawn trembling)
+        bool hidden = false;            // true = not drawn (battle scripts: the tutorial dummy before Waffles makes it)
     };
 
     struct Projectile
@@ -710,6 +711,10 @@ namespace battle
         Events ev;
         unsigned rng = 1;
         int frame = 0;
+        Input script_in[MAX_FIGHTERS] = {};   // battle scripts can press buttons for a computer-controlled fighter (Waffles in the tutorial)
+        bool script_use[MAX_FIGHTERS] = {};
+        bool ai_freeze[MAX_FIGHTERS] = {};   // true = this fighter's computer does nothing (set by battle scripts)
+        bool fs_locked = false;              // true = nobody can use or even charge a Final Smash (story: not unlocked yet)
         int winner = -1;            // -1 = still fighting, 0 = the player won, 1 = the opponent won
         int pending_final_smash = -1;
         int fs_slow_tick = 0;
@@ -1263,6 +1268,10 @@ namespace battle
         void step(const Input* in)
         {
             ev = Events();
+            if(fs_locked)
+            {
+                for(int i = 0; i < MAX_FIGHTERS; ++i) { if(f[i].smash >= SMASH_MAX) { f[i].smash = SMASH_MAX - 1; } }
+            }
 
             if(fs_freeze_timer > 0)
             {
@@ -1487,6 +1496,8 @@ namespace battle
             const Fighter& op = f[foe_of(self)];
             Ai& brain = ai[self];
             if(winner >= 0 || me.state == ST_KO) { return in; }
+            if(script_use[self]) { return script_in[self]; }
+            if(ai_freeze[self]) { return in; }
 
             if(self == debug_ai_target && debug_ai_mode == DBG_AI_IDLE)
             {

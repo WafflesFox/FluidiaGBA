@@ -22,81 +22,40 @@ namespace
         bool night_affected = true;
     };
 
+    // ================================================================================================
+    // MAP OBJECTS: things you can press A on (signs, beds...). Pixel position = tile * T + 8.
+    //   { name, map, x, y, level(0), dialogue, start_node, sprite(nullptr = invisible, the tile is the picture),
+    //     frame, anim_frames, anim_speed, anchor_dy, col_hw, col_hu, col_hd, night_affected }
+    // The collision of an object with sprite == nullptr comes from the SOLID TILE underneath it.
+    // ================================================================================================
     constexpr DialogueNode house_bed_nodes[] =
     {
         say("A comfy bed in the corner. Tempting... maybe after one more battle!"),
     };
+    constexpr DialogueNode town_sign_nodes[] =
+    {
+        say("FLUIDIA TOWN. Population: Furple. West: Whisper Woods. Bar: north, the brown roof."),
+    };
+    constexpr DialogueNode lobby_sign_nodes[] =
+    {
+        say("BATTLE LOBBY. Link two consoles with a cable, walk next to the other player and press A to challenge them."),
+    };
+    constexpr DialogueNode bar_shelf_nodes[] =
+    {
+        say("Rows of colorful bottles. None of them are for you. (Shop coming soon!)"),
+    };
 
-    constexpr DialogueNode ed_obj_0_nodes[] = {
-        say("Welcome to Central Plaza! West leads to Terrain Test, East leads to Second World, and North climbs the Cliff Bridge Trail.", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr DialogueNode ed_obj_1_nodes[] = {
-        say("WAFFLES' HOUSE - A cozy cottage in the valley. Step inside anytime to see Harue and Dain!", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr DialogueNode ed_obj_2_nodes[] = {
-        say("CLIFF TRAIL: Climb 3 elevation levels to reach the summit! Cross the Lv.1 bridge, or walk right underneath it on Lv.0.", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr Choice ed_obj_3_s0_choices[] = { { "Toss coin", 1 }, { "Just admire", 2 } };
-    constexpr DialogueNode ed_obj_3_nodes[] = {
-        ask("The Central Plaza Fountain sparkles with cool spring water. Make a wish?", ed_obj_3_s0_choices),
-        say("Plink! You tossed a shiny coin into the clear basin. Good luck awaits!", DLG_END, ACT_NONE, DLG_KEEP),
-        say("You watch the water dance in the breeze.", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr Choice ed_obj_4_s0_choices[] = { { "Touch it?", 1 }, { "Leave it", 2 } };
-    constexpr DialogueNode ed_obj_4_nodes[] = {
-        ask("A sturdy supply crate packed with bandages, berries, and spare sparring gloves.", ed_obj_4_s0_choices),
-        say("Nothing happened.", DLG_END, ACT_NONE, DLG_KEEP),
-        say("You decide to leave the crate", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr DialogueNode ed_obj_5_nodes[] = {
-        say("A crackling campfire warming the shaded grotto beneath the bridge. Careful not to step in it!", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr Choice ed_obj_6_s0_choices[] = { { "Open it", 1 }, { "Leave it", 2 } };
-    constexpr DialogueNode ed_obj_6_nodes[] = {
-        ask("An old treasure chest resting on the Lv.1 cliff overlook! Open it?", ed_obj_6_s0_choices),
-        say("Creak... Inside is a single shiny pebble! Honestly, kind of a vibe.", DLG_END, ACT_NONE, 3),
-        say("Better leave it for whoever left it here.", DLG_END, ACT_NONE, DLG_KEEP),
-        say("Wait... there's a note taped inside: 'IOU 1 shiny gem - Umbreon'", DLG_END, ACT_NONE, 4),
-        say("The chest is completely empty now.", DLG_END, ACT_NONE, DLG_KEEP),
-    };
-    constexpr DialogueNode ed_obj_7_nodes[] = {
-        say("SUMMIT MONUMENT (Lv.3): Congratulations on reaching the highest peak in Fluidia!", DLG_END, ACT_NONE, DLG_KEEP),
-    };
+#define HOME_BED(map_id) { "BED:", map_id, 3 * T, 3 * T, 0, house_bed_nodes, 0, nullptr, 0, 1, 12, 0, 12, 8, 8, true }
 
     constexpr MapObjectDef object_defs[] =
     {
-        { "BED:", MAP_HOUSE, 2 * T + 8, 5 * T + 8, 0, house_bed_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8 },
-        { "SIGN:", MAP_WORLD, 488, 504, 0, ed_obj_0_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
-        { "SIGN:", MAP_WORLD, 696, 664, 0, ed_obj_1_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
-        { "SIGN:", MAP_WORLD, 312, 456, 0, ed_obj_2_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
-        { "FOUNTAIN:", MAP_WORLD, 568, 544, 0, ed_obj_3_nodes, 0, &bn::sprite_items::ow_fountain, 0, 2, 14, -22, 24, 22, 2, true },
-        { "CRATE:", MAP_WORLD, 632, 688, 0, ed_obj_4_nodes, 0, &bn::sprite_items::ow_props, 0, 1, 10, -10, 10, 10, 2, true },
-        { "CAMPFIRE:", MAP_WORLD, 456, 312, 0, ed_obj_5_nodes, 0, &bn::sprite_items::ow_props, 2, 2, 10, -10, 10, 10, 2, false },
-        { "CHEST:", MAP_WORLD, 264, 344, 1, ed_obj_6_nodes, 0, &bn::sprite_items::ow_props, 1, 1, 10, -10, 10, 10, 2, true },
-        { "STATUE:", MAP_WORLD, 472, 88, 3, ed_obj_7_nodes, 0, &bn::sprite_items::ow_props, 4, 1, 10, -10, 10, 10, 2, false },
-        { nullptr, MAP_WORLD, 512, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 544, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 592, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 624, 622, 0, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 632, 712, 0, nullptr, 0, &bn::sprite_items::ow_fence, 1, 1, 12, -12, 8, 6, 2, true },
-        { nullptr, MAP_WORLD, 696, 712, 0, nullptr, 0, &bn::sprite_items::ow_fence, 1, 1, 12, -12, 8, 6, 2, true },
-        { nullptr, MAP_WORLD, 224, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 256, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 320, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 352, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 544, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 576, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 672, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 704, 430, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 592, 336, 1, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 384, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 416, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 496, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 528, 254, 2, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 416, 142, 3, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 512, 142, 3, nullptr, 0, &bn::sprite_items::ow_fence, 0, 1, 12, -12, 16, 6, 2, true },
-        { nullptr, MAP_WORLD, 576, 352, 1, nullptr, 0, &bn::sprite_items::ow_fence, 2, 1, 12, -12, 5, 24, 2, true },
+        { "SIGN:", MAP_TOWN,  25 * T + 8, 19 * T + 8, 0, town_sign_nodes,  0, nullptr, 0, 1, 12, 0, 8, 8, 8, true },
+        { "SIGN:", MAP_LOBBY,  9 * T + 8,  2 * T + 8, 0, lobby_sign_nodes, 0, nullptr, 0, 1, 12, 0, 8, 8, 8, false },
+        { "SHELF:", MAP_BAR,   9 * T + 8,  2 * T + 8, 0, bar_shelf_nodes,  0, nullptr, 0, 1, 12, 0, 40, 8, 8, false },
+        HOME_BED(MAP_HOME_WAFFLES), HOME_BED(MAP_HOME_FILIP), HOME_BED(MAP_HOME_UMBREON), HOME_BED(MAP_HOME_HARUE),
+        HOME_BED(MAP_HOME_DAIN), HOME_BED(MAP_HOME_RODGEY), HOME_BED(MAP_HOME_DHENZEL),
     };
+#undef HOME_BED
     constexpr int object_count = sizeof(object_defs) / sizeof(object_defs[0]);
     uint8_t obj_start_node[object_count > 0 ? object_count : 1] = {};
 

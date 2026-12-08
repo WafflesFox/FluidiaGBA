@@ -27,6 +27,7 @@
                     if(v.tint_mode == 1)      { v.pal->set_fade(bn::color(31, 6, 6), 0.35); }
                     else if(v.tint_mode == 2) { v.pal->set_fade(bn::color(6, 12, 31), 0.35); }
                 }
+                if(index == 0 && g_player_recolor && f.transform_of < 0 && v.sheet == &bn::sprite_items::waffle) { g_player_recolor(*v.pal); }
                 v.sprite = v.sheet->create_sprite(0, 0, pick_frame(f.state, f.facing, v.step));
                 v.sprite.set_bg_priority(0);
                 v.sprite.set_z_order(v.is_clone ? 2 : (v.hud_dy > 0 ? 1 : (v.on_right ? 0 : -1)));
@@ -82,7 +83,7 @@
                 v.shown_frame = frame;
                 v.sprite.set_tiles(v.sheet->tiles_item(), frame);
             }
-            v.sprite.set_visible(!(f.state == ST_HURT && f.hitlag == 0 && (f.timer / 2) % 2 == 0));   // blink while flinching
+            v.sprite.set_visible(!f.hidden && !(f.state == ST_HURT && f.hitlag == 0 && (f.timer / 2) % 2 == 0));   // blink while flinching
 
             // the shield bubble shrinks as its energy (= its defense boost) runs down
             // (fox thief borrows the same bubble while it is ready to steal a shot)
