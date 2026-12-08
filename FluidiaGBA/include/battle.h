@@ -37,6 +37,7 @@
 #include "bn_sprite_affine_mat_ptr.h"
 #include "bn_sprite_item.h"
 #include "bn_sprite_palette_ptr.h"
+#include "bn_bg_palette_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
 #include "bn_vector.h"
@@ -87,6 +88,8 @@
 #include "bn_sprite_items_fire_aura.h"
 #include "bn_sprite_items_fire_impact.h"
 #include "bn_sprite_items_ow_light_glow.h"
+#include "bn_sprite_items_comic_impact.h"
+#include "common_variable_8x8_sprite_font.h"
 
 #include "battle_logic.h"
 #include "net_link.h"
@@ -512,7 +515,35 @@ namespace battle
         unsigned _rep_prev_h[2] = {};
         int _rep_ctrl = 0;                  // which fighter the recorded buttons belong to (changes with debug CTRL)
         int _impact_timer = 0;
+        int _impact_x = 120;
+        int _impact_y = 90;
         bool _impact_live = false;
+        bn::optional<bn::sprite_ptr> _impact_spr[3];
+        bn::optional<bn::sprite_affine_mat_ptr> _impact_mat[2];
+        bn::optional<bn::sprite_palette_ptr> _impact_pal;
+        static constexpr int MAX_IMP_BG = 4;
+        static constexpr int MAX_IMP_SPR = 16;
+        bn::color _saved_bg_trans = bn::color(10, 20, 31);
+        bn::optional<bn::bg_palette_ptr> _imp_bg_pal[MAX_IMP_BG];
+        int _imp_bg_len[MAX_IMP_BG] = {};
+        bn::color _imp_bg_saved[MAX_IMP_BG][256] = {};
+        int _imp_bg_thresh[MAX_IMP_BG] = {};
+        int _imp_bg_count = 0;
+        bn::optional<bn::sprite_palette_ptr> _imp_spr_pal[MAX_IMP_SPR];
+        int _imp_spr_len[MAX_IMP_SPR] = {};
+        bn::color _imp_spr_saved[MAX_IMP_SPR][16] = {};
+        int _imp_spr_thresh[MAX_IMP_SPR] = {};
+        int _imp_spr_count = 0;
+        static constexpr int MAX_DMG_POPUPS = 6;
+        struct DmgPopup
+        {
+            bool active = false;
+            int wx16 = 0, wy16 = 0, vx = 0, vy = 0;
+            int age = 0, life = 44;
+            bn::vector<bn::sprite_ptr, 4> sprites;
+        };
+        DmgPopup _dmg_popups[MAX_DMG_POPUPS];
+        int _dmg_seq = 0;
         int _save_step = 0;
         int _save_cursor = 0;
         bn::vector<bn::sprite_ptr, 96> _save_text;

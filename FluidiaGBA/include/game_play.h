@@ -211,10 +211,21 @@ namespace
 
                 for(Npc& n : npcs)
                 {
-                    n.sprite.set_visible(true);
-                    n.sprite.set_position(n.x - icx, n.y - icy);
-                    n.sprite.set_bg_priority(map_bg_priority(current_map, n.x.integer(), n.y.integer() + feet, n.level));
-                    n.sprite.set_z_order(-(n.y.integer() + feet));
+                    const int sx = n.x.integer() - icx;
+                    const int sy = n.y.integer() - icy;
+                    const bool vis = abs_int(sx) <= 137 && abs_int(sy) <= 97;
+                    if(!vis)
+                    {
+                        n.drop_sprite();
+                    }
+                    else
+                    {
+                        n.ensure_sprite(current_map);
+                        n.sprite->set_visible(true);
+                        n.sprite->set_position(sx, sy);
+                        n.sprite->set_bg_priority(map_bg_priority(current_map, n.x.integer(), n.y.integer() + feet, n.level));
+                        n.sprite->set_z_order(-(n.y.integer() + feet));
+                    }
                 }
 
                 if(net_session.connected && net_session.has_remote_pos && net_session.remote_map == current_map)
@@ -967,10 +978,8 @@ namespace
 
                 if(!battle_ui.active())       // (the overworld is gone on the frame a battle starts)
                 {
-                {
                     const bool ow_frozen_now = paused || phone_ui.active() || talk.active() || trans_phase != 0;
                     render_ow(x, y, ow_frozen_now, moving, running);
-                }
                 }
             }
 

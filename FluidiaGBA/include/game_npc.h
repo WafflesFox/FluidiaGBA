@@ -106,7 +106,7 @@ namespace
     {
         int id;                        // index into npc_defs / npc_save
         const NpcDef* def;             // everything fixed about them: sprite sheet, dialogue...
-        bn::sprite_ptr sprite;
+        bn::optional<bn::sprite_ptr> sprite;
         bn::optional<bn::sprite_palette_ptr> pal;
         int map;                       // the map they are on right now
         bn::fixed x;                   // world position, same system as the player
@@ -128,7 +128,6 @@ namespace
         Npc(int npc_id) :
             id(npc_id),
             def(&npc_defs[npc_id]),
-            sprite(npc_defs[npc_id].sprite_item->create_sprite(0, 0, first_frame(DOWN, false))),
             map(npc_save[npc_id].map),
             x(npc_save[npc_id].x),
             y(npc_save[npc_id].y),
@@ -140,13 +139,24 @@ namespace
             running(false),
             level(npc_save[npc_id].level)
         {
-            sprite.set_bg_priority(1);
-            if(bn::sprite_palettes::available_colors_count() >= 112)
+        }
+
+        void ensure_sprite(int map_id)
+        {
+            if(sprite) { return; }
+            sprite = def->sprite_item->create_sprite(0, 0, shown);
+            sprite->set_bg_priority(1);
+            if(map_night_affected(map_id) && bn::sprite_palettes::available_colors_count() >= 64)
             {
-                pal = bn::sprite_palette_ptr::create_new(npc_defs[npc_id].sprite_item->palette_item());
-                sprite.set_palette(*pal);
+                pal = bn::sprite_palette_ptr::create_new(def->sprite_item->palette_item());
+                sprite->set_palette(*pal);
             }
-            sprite.set_visible(false);     // hidden until the first frame puts them in the right place
+        }
+
+        void drop_sprite()
+        {
+            sprite.reset();
+            pal.reset();
         }
     };
 

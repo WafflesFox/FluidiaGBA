@@ -354,6 +354,8 @@
                 _fx[k]->set_position(bn::fixed(e.x16 / FP) - cam, (e.y16 / FP) - 80);
                 _fx[k]->set_tiles(item.tiles_item(), first + frame);
             }
+
+            update_dmg_popups(cam);
         }
         // fills the per-row start positions for the camera: the camera is the picture position that sits at the screen centre
         // void update_floor_dx(bn::fixed cam)

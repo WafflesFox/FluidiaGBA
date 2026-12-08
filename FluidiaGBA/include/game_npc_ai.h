@@ -237,7 +237,7 @@ namespace
         if(wanted != npc.shown)
         {
             npc.shown = wanted;
-            npc.sprite.set_tiles(npc.def->sprite_item->tiles_item(), wanted);
+            if(npc.sprite) { npc.sprite->set_tiles(npc.def->sprite_item->tiles_item(), wanted); }
         }
     }
 
@@ -250,7 +250,7 @@ namespace
 
         npc.step = 0;
         npc.shown = first_frame(npc.dir, false);
-        npc.sprite.set_tiles(npc.def->sprite_item->tiles_item(), npc.shown);
+        if(npc.sprite) { npc.sprite->set_tiles(npc.def->sprite_item->tiles_item(), npc.shown); }
     }
 }
 

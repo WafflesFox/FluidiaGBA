@@ -659,6 +659,8 @@ namespace battle
         bool shield_off = false;
         bool charged = false;
         bool impact = false;        // a hard physical hit landed: battle.h draws an impact frame
+        int impact_x16 = 0, impact_y16 = 0;
+        int dmg_taken[MAX_FIGHTERS] = {};
         int electric = 0;           // 1 = small, 2 = medium, 3 = heavy attack sound or something
     };
 
@@ -983,6 +985,7 @@ namespace battle
             if(!t.active || t.state == ST_KO || winner >= 0) { return; }
             if(t.state == ST_ATTACK && t.move && t.move->final_smash != FS_NONE) { return; }
             t.hp -= damage;
+            if(damage > 0) { const int di = &t - f; if(di >= 0 && di < MAX_FIGHTERS) { ev.dmg_taken[di] += damage; } }
             spawn_effect(FX_SPARK, sx16, sy16, 8);
             if(t.hp <= 0)
             {
@@ -3357,8 +3360,10 @@ namespace battle
                 {
                     ev.swing = true;
                     ev.hit = true;
-                    if(vic.hp > 5) { vic.hp -= 5; }
-                    else if(vic.hp > 1) { vic.hp = 1; }
+                    int fd = 0;
+                    if(vic.hp > 5) { fd = 5; vic.hp -= 5; }
+                    else if(vic.hp > 1) { fd = vic.hp - 1; vic.hp = 1; }
+                    if(fd > 0) { ev.dmg_taken[fs_combo_vic] += fd; }
                     spawn_effect(FX_SPARK, vic.x16, vic.y16 - 14 * FP, 10);
                 }
             }
@@ -4091,7 +4096,7 @@ namespace battle
                 else
                 {
                     if(victim.hitlag > attacker.hitlag) { attacker.hitlag = victim.hitlag; }   // both freeze the same amount
-                    if(!attacker.move_magic && !was_guarding && applied_dmg >= IMPACT_FRAME_DMG) { ev.impact = true; }
+                    if(!attacker.move_magic && !was_guarding && applied_dmg >= IMPACT_FRAME_DMG) { ev.impact = true; ev.impact_x16 = ph.sx16; ev.impact_y16 = ph.sy16; }
                 }
                 if(ph.box.weapon_scaled && fs_id == FS_NONE) { use_weapon_durability(attacker); }
                 if(ph.box.delayed_boom_dmg > 0 && attacker.har_power_timer > 0 && victim.hp > 0)
@@ -4268,6 +4273,7 @@ namespace battle
             if(dealt < 1) { dealt = 1; }
             if(t.hp - dealt <= 0) { hurt(t, damage, kb_x, kb_y, 0, dir, attacker); return; }
             t.hp -= dealt;
+            if(dealt > 0) { const int di = &t - f; if(di >= 0 && di < MAX_FIGHTERS) { ev.dmg_taken[di] += dealt; } }
             if(attacker && attacker != &t && attacker->stats->final_smash_move != nullptr && attacker->smash < SMASH_MAX)
             {
                 attacker->smash += dealt * SMASH_HIT_GAIN;
@@ -4408,12 +4414,14 @@ namespace battle
                !guarding && dealt <= tm->armor_limit && t.hp - dealt > 0)
             {
                 t.hp -= dealt;
+                if(dealt > 0) { const int di = &t - f; if(di >= 0 && di < MAX_FIGHTERS) { ev.dmg_taken[di] += dealt; } }
                 ev.hit = true;
                 give_hitlag(t, dealt);
                 return;
             }
 
             t.hp -= dealt;
+            if(dealt > 0) { const int di = &t - f; if(di >= 0 && di < MAX_FIGHTERS) { ev.dmg_taken[di] += dealt; } }
 
             if(t.hp <= 0)
             {

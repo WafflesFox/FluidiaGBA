@@ -49,7 +49,7 @@ namespace
     {
     public:
         static constexpr int MAX_GLOWS = 6;
-        static constexpr int MAX_NPC_RIMS = 2;
+        static constexpr int MAX_NPC_RIMS = 1;
 
         void clear_rim()
         {
@@ -66,6 +66,7 @@ namespace
             _glow_pal.reset();
             _glow_mat.reset();
             bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
+            reset_fade_cache();
         }
 
         void update(int map_id, int tod, bool rim_on, int tick,
@@ -80,13 +81,19 @@ namespace
             // Morning / Day or Indoors: turn off ALL lighting & rim effects cleanly
             if(eff_tod == 0)
             {
-                bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
-                waffle_pal.set_fade(bn::color(0, 0, 0), 0);
-                trees.set_tint(bn::color(0, 0, 0), 0);
-                objs.set_tint(bn::color(0, 0, 0), 0);
-                for(int i = 0; i < npcs.size(); ++i)
+                if(_bg_amt != 0)
                 {
-                    if(npcs[i].pal) { npcs[i].pal->set_fade(bn::color(0, 0, 0), 0); }
+                    bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
+                    waffle_pal.set_fade(bn::color(0, 0, 0), 0);
+                    trees.set_tint(bn::color(0, 0, 0), 0);
+                    objs.set_tint(bn::color(0, 0, 0), 0);
+                    for(int i = 0; i < npcs.size(); ++i)
+                    {
+                        if(npcs[i].pal) { npcs[i].pal->set_fade(bn::color(0, 0, 0), 0); }
+                    }
+                    reset_fade_cache();
+                    _bg_amt = 0;
+                    _bg_rgb = 0;
                 }
                 clear_rim();
                 for(bn::optional<bn::sprite_ptr>& g : _glows) { g.reset(); }
@@ -104,18 +111,24 @@ namespace
                 spr_fade = bn::fixed(0.64);
             }
 
-            bn::bg_palettes::set_fade(amb_col, bg_fade);
+            const int amb_rgb = amb_col.red() | (amb_col.green() << 5) | (amb_col.blue() << 10);
+            if(amb_rgb != _bg_rgb || bg_fade.data() != _bg_amt)
+            {
+                _bg_rgb = amb_rgb;
+                _bg_amt = bg_fade.data();
+                bn::bg_palettes::set_fade(amb_col, bg_fade);
+            }
             trees.set_tint(amb_col, spr_fade);
             objs.set_tint(amb_col, spr_fade);
 
             if(rim_on)
             {
-                if(!_rim_pal && bn::sprite_palettes::available_colors_count() >= 80)
+                if(!_rim_pal && bn::sprite_palettes::available_colors_count() >= 48)
                 {
                     _rim_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::ow_light_glow.palette_item());
                     _rim_pal->set_color(1, bn::color(31, 30, 10));
                 }
-                if(!_waffle_lit_pal && bn::sprite_palettes::available_colors_count() >= 80)
+                if(!_waffle_lit_pal && bn::sprite_palettes::available_colors_count() >= 64)
                 {
                     _waffle_lit_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::waffle.palette_item());
                 }
@@ -152,12 +165,18 @@ namespace
                 _glows[g_used]->set_position(l.x - icx + (pulse / 2), l.y - icy - 8);
                 ++g_used;
             }
-            if(_glow_pal)
+            const int gp = ((tick / 4) % 4);
+            if(_glow_pal && gp != _glow_gp)
             {
-                const int gp = ((tick / 4) % 4);
+                _glow_gp = gp;
                 _glow_pal->set_fade(bn::color(31, 24, 10), bn::fixed(0.20) + bn::fixed(gp) * bn::fixed(0.05));
             }
-            _glow_mat->set_scale(bn::fixed(2.0) + bn::fixed((tick / 5) % 2) * bn::fixed(0.06));
+            const int gsc = ((tick / 5) % 2);
+            if(gsc != _glow_sc)
+            {
+                _glow_sc = gsc;
+                _glow_mat->set_scale(bn::fixed(2.0) + bn::fixed(gsc) * bn::fixed(0.06));
+            }
             for(int i = g_used; i < MAX_GLOWS; ++i) { _glows[i].reset(); }
 
             auto eval_light = [&](int cx, int cy, int clvl, int& out_dx, int& out_dy, bn::color& out_col) -> int
@@ -194,15 +213,23 @@ namespace
             bn::color lcol(31, 26, 8);
             const int p_str = eval_light(px, py, p_level, ldx, ldy, lcol);
 
+            bn::color w_c = amb_col;
+            int w_a = spr_fade.data();
             if(rim_on && _waffle_lit_pal && p_str > 20)
             {
-                waffle_pal.set_fade(amb_col, spr_fade);
-                _waffle_lit_pal->set_fade(lcol, bn::fixed(0.14));
+                const int lc = lcol.red() | (lcol.green() << 5) | (lcol.blue() << 10);
+                if(lc != _wlit_rgb) { _wlit_rgb = lc; _waffle_lit_pal->set_fade(lcol, bn::fixed(0.14)); }
             }
             else
             {
-                const int fade_amt = spr_fade.data() * (256 - p_str) / 256;
-                waffle_pal.set_fade(lerp_color(amb_col, lcol, p_str, 256), bn::fixed::from_data(fade_amt));
+                w_c = lerp_color(amb_col, lcol, p_str, 256);
+                w_a = spr_fade.data() * (256 - p_str) / 256;
+            }
+            const int wc_rgb = w_c.red() | (w_c.green() << 5) | (w_c.blue() << 10);
+            if(wc_rgb != _w_rgb || w_a != _w_amt)
+            {
+                _w_rgb = wc_rgb; _w_amt = w_a;
+                waffle_pal.set_fade(w_c, bn::fixed::from_data(w_a));
             }
 
             if(rim_on && _rim_pal)
@@ -222,10 +249,11 @@ namespace
             for(int i = 0; i < npcs.size(); ++i)
             {
                 Npc& n = npcs[i];
-                int ndx = 0, ndy = 1;
-                bn::color ncol(31, 26, 8);
                 const int nx = n.x.integer();
                 const int ny = n.y.integer();
+                if(abs_int(nx - icx) > 148 || abs_int(ny - icy) > 108) { if(i < 8) { _n_rgb[i] = -1; _n_amt[i] = -1; } continue; }
+                int ndx = 0, ndy = 1;
+                bn::color ncol(31, 26, 8);
                 const int n_str = eval_light(nx, ny, n.level, ndx, ndy, ncol);
                 const int nprio = map_bg_priority(map_id, nx, ny + FEET, n.level);
                 const int nz = -(ny + FEET);
@@ -233,7 +261,13 @@ namespace
                 if(n.pal)
                 {
                     const int nf = spr_fade.data() * (256 - n_str) / 256;
-                    n.pal->set_fade(lerp_color(amb_col, ncol, n_str, 256), bn::fixed::from_data(nf));
+                    const bn::color nc = lerp_color(amb_col, ncol, n_str, 256);
+                    const int nrgb = nc.red() | (nc.green() << 5) | (nc.blue() << 10);
+                    if(i < 8 && (nrgb != _n_rgb[i] || nf != _n_amt[i]))
+                    {
+                        _n_rgb[i] = nrgb; _n_amt[i] = nf;
+                        n.pal->set_fade(nc, bn::fixed::from_data(nf));
+                    }
                 }
 
                 if(rim_on && _rim_pal && n_str > 24 && rim_used < MAX_NPC_RIMS &&
@@ -263,6 +297,17 @@ namespace
         bn::optional<bn::sprite_palette_ptr> _rim_pal;
         bn::optional<bn::sprite_palette_ptr> _glow_pal;
         bn::optional<bn::sprite_affine_mat_ptr> _glow_mat;
+        int _bg_rgb = -1, _bg_amt = -1;
+        int _w_rgb = -1, _w_amt = -1, _wlit_rgb = -1, _glow_gp = -1, _glow_sc = -1;
+        int _n_rgb[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
+        int _n_amt[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
+
+        void reset_fade_cache()
+        {
+            _bg_rgb = -1; _bg_amt = -1;
+            _w_rgb = -1; _w_amt = -1; _wlit_rgb = -1; _glow_gp = -1; _glow_sc = -1;
+            for(int i = 0; i < 8; ++i) { _n_rgb[i] = -1; _n_amt[i] = -1; }
+        }
     };
 }
 

@@ -184,7 +184,11 @@
             if(e.charged) { events |= EV_CHARGED; }
             if(e.water)   { events |= EV_WATER_DASH; }
             if(e.final_smash_start) { events |= EV_FINAL_SMASH; }
-            if(e.impact)  { events |= EV_IMPACT; }
+            if(e.impact)  { events |= EV_IMPACT; _impact_x = e.impact_x16 / FP; _impact_y = e.impact_y16 / FP; }
+            for(int i = 0; i < MAX_FIGHTERS; ++i)
+            {
+                if(e.dmg_taken[i] > 0) { spawn_dmg_popup(i, e.dmg_taken[i]); }
+            }
         }
 
         void unload_stage_bgs()
@@ -232,6 +236,7 @@
             for(bn::optional<bn::sprite_ptr>& sp : _katana_sprites) { if(sp) { sp->set_visible(!hidden); } }
             if(hidden)
             {
+                for(int k = 0; k < MAX_DMG_POPUPS; ++k) { _dmg_popups[k].sprites.clear(); _dmg_popups[k].active = false; }
                 for(int k = 0; k < MAX_PROJECTILES; ++k)
                 {
                     _proj[k].reset();
@@ -245,8 +250,13 @@
 
         void unload_stage_gfx()
         {
+            impact_force_restore();
             _impact_timer = 0;
             _impact_live = false;
+            for(int k = 0; k < 3; ++k) { _impact_spr[k].reset(); }
+            for(int k = 0; k < 2; ++k) { _impact_mat[k].reset(); }
+            _impact_pal.reset();
+            for(int k = 0; k < MAX_DMG_POPUPS; ++k) { _dmg_popups[k].sprites.clear(); _dmg_popups[k].active = false; }
             _dbg_box.clear();
             _dbg_text.clear();
             for(int i = 0; i < MAX_FIGHTERS; ++i) { _views[i].reset(); }

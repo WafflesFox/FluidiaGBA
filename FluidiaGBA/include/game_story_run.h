@@ -71,7 +71,7 @@
             else if(Npc* n = cs_find_npc(a))
             {
                 n->dir = d;
-                if(f != n->shown) { n->shown = f; n->sprite.set_tiles(n->def->sprite_item->tiles_item(), f); }
+                if(f != n->shown) { n->shown = f; if(n->sprite) { n->sprite->set_tiles(n->def->sprite_item->tiles_item(), f); } }
             }
         };
 

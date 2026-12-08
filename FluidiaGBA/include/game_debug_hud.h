@@ -20,6 +20,7 @@
 //   almost none left        -> nothing at all
 // ================================================================================================
 
+#include "bn_core.h"
 #include "bn_memory.h"
 #include "bn_sprites.h"
 #include "bn_sprite_ptr.h"
@@ -61,7 +62,7 @@ namespace
         static constexpr int REFRESH_FRAMES = 15;    // redraw 4 times a second
         static constexpr int HUD_Y          = -72;   // y of the first line (top of the screen)
         static constexpr int LINE_H         = 13;
-        static constexpr int FULL_SPRITES   = 49;    // worst case sprites for all four lines
+        static constexpr int FULL_SPRITES   = 60;    // worst case sprites for all four lines
         static constexpr int ONE_SPRITES    = 11;    // worst case sprites for the SPR line alone
         static constexpr int RESERVE        = 16;    // sprites we always leave for the game itself
         static constexpr int IWRAM_TOTAL    = 32 * 1024;
@@ -84,10 +85,15 @@ namespace
             const bool one  = sprites_free >= ONE_SPRITES + RESERVE;
             if(!full && !one) { return; }
 
-            bn::string<24> spr("SPR ");
+            bn::string<28> spr("SPR ");
             add_int(spr, sprites_used);
             spr.append("/");
             add_int(spr, sprites_used + sprites_free);
+            spr.append(" C");
+            add_int(spr, (bn::core::last_cpu_usage() * 100).integer());
+            spr.append("%");
+            const int mf = bn::core::last_missed_frames();
+            if(mf > 0) { spr.append(" M"); add_int(spr, mf); }
 
             text.set_center_alignment();
             int row = 0;

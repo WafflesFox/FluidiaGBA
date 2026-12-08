@@ -297,7 +297,7 @@
                         }
                     }
 
-                    if(_impact_timer > 0 && _shake == 0) { _shake = (_impact_timer % 2) ? 4 : -4; }
+                    if(_impact_timer > 0 && _shake == 0) { const int pwr = (_impact_timer + 3) / 2; _shake = (_impact_timer % 2) ? pwr : -pwr; }
 
                     const bool combo_hit = _fight.pending_combo_atk >= 0;
                     if((_fight.pending_final_smash >= 0 || combo_hit) && _fs_hit_slow == 0)

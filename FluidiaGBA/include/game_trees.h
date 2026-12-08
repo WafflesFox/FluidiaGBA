@@ -14,24 +14,32 @@ namespace
     public:
         void set_tint(bn::color col, bn::fixed intensity)
         {
-            if(!_pal)
+            const int rgb = col.red() | (col.green() << 5) | (col.blue() << 10);
+            const int amt = intensity.data();
+            if(rgb == _tint_rgb && amt == _tint_amt) { return; }
+            if(_pal)
             {
-                for(Slot& s : _slots)
-                {
-                    if(s.sprite) { _pal = s.sprite->palette(); break; }
-                }
+                _pal->set_fade(col, intensity);
+                _tint_rgb = rgb;
+                _tint_amt = amt;
             }
-            if(_pal) { _pal->set_fade(col, intensity); }
         }
 
         void clear()
         {
-            if(_pal) { _pal->set_fade(bn::color(0, 0, 0), 0); _pal.reset(); }
             for(Slot& s : _slots)
             {
                 s.sprite.reset();
                 s.tree_idx = -1;
+                s.sx = -9999;
+                s.sy = -9999;
             }
+            if(_pal) { _pal->set_fade(bn::color(0, 0, 0), 0); _pal.reset(); }
+            _last_map = -1;
+            _last_cx = -9999;
+            _last_cy = -9999;
+            _tint_rgb = -1;
+            _tint_amt = -1;
         }
 
         void update(int map_id, int cam_x, int cam_y)
@@ -41,35 +49,63 @@ namespace
             const int count = m.tree_count;
             if(!trees || count <= 0)
             {
-                clear();
+                if(_last_map >= 0) { clear(); }
                 return;
             }
 
-            for(Slot& s : _slots)
+            if(!_pal)
             {
-                if(s.tree_idx < 0) { continue; }
-                if(s.tree_idx >= count || !onscreen(trees[s.tree_idx], cam_x, cam_y))
+                if(bn::sprite_palettes::available_colors_count() >= 32)
                 {
-                    s.sprite.reset();
-                    s.tree_idx = -1;
+                    _pal = bn::sprite_items::ow_tree.palette_item().create_palette();
+                    _tint_rgb = -1;
+                    _tint_amt = -1;
+                }
+                else
+                {
+                    return;
                 }
             }
 
-            for(int i = 0; i < count; ++i)
+            const bool rescan = (map_id != _last_map) || cam_x != _last_cx || cam_y != _last_cy;
+            if(rescan)
             {
-                const TreeDef& tr = trees[i];
-                if(!onscreen(tr, cam_x, cam_y)) { continue; }
+                _last_map = map_id;
+                _last_cx = cam_x;
+                _last_cy = cam_y;
 
-                int slot_idx = find_slot(i);
-                if(slot_idx < 0)
+                for(Slot& s : _slots)
                 {
-                    slot_idx = free_slot();
-                    if(slot_idx < 0) { break; }
-                    Slot& s = _slots[slot_idx];
-                    s.tree_idx = i;
-                    s.sprite = bn::sprite_items::ow_tree.create_sprite(0, 0, tr.kind);
-                    s.sprite->set_bg_priority(tr.level >= 1 ? 1 : 2);
-                    s.sprite->set_z_order(-tr.y);
+                    if(s.tree_idx < 0) { continue; }
+                    if(s.tree_idx >= count || !onscreen(trees[s.tree_idx], cam_x, cam_y))
+                    {
+                        s.sprite.reset();
+                        s.tree_idx = -1;
+                        s.sx = -9999;
+                    }
+                }
+
+                for(int i = 0; i < count; ++i)
+                {
+                    const TreeDef& tr = trees[i];
+                    if(!onscreen(tr, cam_x, cam_y)) { continue; }
+
+                    if(find_slot(i) < 0)
+                    {
+                        const int slot_idx = free_slot();
+                        if(slot_idx < 0) { break; }
+                        Slot& s = _slots[slot_idx];
+                        s.tree_idx = i;
+                        const int t_cnt = bn::sprite_items::ow_tree.tiles_item().graphics_count();
+                        const int t_kind = (t_cnt > 0 && tr.kind < t_cnt) ? tr.kind : 0;
+                        s.sprite = bn::sprite_ptr::create(
+                            bn::sprite_items::ow_tree.shape_size(),
+                            bn::sprite_items::ow_tree.tiles_item().create_tiles(t_kind),
+                            *_pal);
+                        s.sprite->set_bg_priority(tr.level >= 1 ? 1 : 2);
+                        s.sprite->set_z_order(-tr.y);
+                        s.sx = -9999;
+                    }
                 }
             }
 
@@ -78,7 +114,14 @@ namespace
                 if(s.tree_idx >= 0 && s.sprite)
                 {
                     const TreeDef& tr = trees[s.tree_idx];
-                    s.sprite->set_position(tr.x - cam_x, tr.y - TREE_ANCHOR_Y - cam_y);
+                    const int nsx = tr.x - cam_x;
+                    const int nsy = tr.y - TREE_ANCHOR_Y - cam_y;
+                    if(nsx != s.sx || nsy != s.sy)
+                    {
+                        s.sx = int16_t(nsx);
+                        s.sy = int16_t(nsy);
+                        s.sprite->set_position(nsx, nsy);
+                    }
                 }
             }
         }
@@ -87,17 +130,20 @@ namespace
         struct Slot
         {
             int tree_idx = -1;
+            int16_t sx = -9999, sy = -9999;
             bn::optional<bn::sprite_ptr> sprite;
         };
 
         Slot _slots[MAX_VISIBLE_TREES];
         bn::optional<bn::sprite_palette_ptr> _pal;
+        int _last_map = -1;
+        int _last_cx = -9999, _last_cy = -9999;
+        int _tint_rgb = -1, _tint_amt = -1;
 
         static bool onscreen(const TreeDef& tr, int cam_x, int cam_y)
         {
-            return abs_int(tr.x - cam_x) <= 144 &&
-                   tr.y >= cam_y - 96 &&
-                   tr.y <= cam_y + 144;
+            return abs_int(tr.x - cam_x) <= 137 &&
+                   abs_int((tr.y - TREE_ANCHOR_Y) - cam_y) <= 113;
         }
 
         int find_slot(int tree_idx) const
@@ -130,8 +176,8 @@ namespace
         {
             const TreeDef& tr = m.trees[i];
             if(tr.level != level) { continue; }
-            const bool inside_now = abs_int(nx - tr.x) < (TREE_TRUNK_HW + FOOT_HW) &&
-                                    nfy >= tr.y - TREE_TRUNK_UP && nfy <= tr.y + TREE_TRUNK_DN;
+            if(abs_int(nx - tr.x) >= (TREE_TRUNK_HW + FOOT_HW)) { continue; }
+            const bool inside_now = nfy >= tr.y - TREE_TRUNK_UP && nfy <= tr.y + TREE_TRUNK_DN;
             if(!inside_now) { continue; }
             const bool was_inside = abs_int(cx - tr.x) < (TREE_TRUNK_HW + FOOT_HW) &&
                                     cfy >= tr.y - TREE_TRUNK_UP && cfy <= tr.y + TREE_TRUNK_DN;

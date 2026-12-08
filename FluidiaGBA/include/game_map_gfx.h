@@ -32,8 +32,8 @@ namespace
 
     constexpr MapDef map_defs[MAP_COUNT] =
     {
-        { "Whisper Woods", &map_forest::tilemap, map_forest::warps.w, map_forest::warps.count, nullptr, &forest_stage, nullptr, ATM_CLOUDS, true },
-        { "Fluidia Town",  &map_town::tilemap,   map_town::warps.w,   map_town::warps.count,   nullptr, &town_stage,   nullptr, ATM_CLOUDS, true },
+        { "Whisper Woods", &map_forest::tilemap, map_forest::warps.w, map_forest::warps.count, nullptr, &forest_stage, nullptr, ATM_CLOUDS, true, map_forest::trees, map_forest::tree_count },
+        { "Fluidia Town",  &map_town::tilemap,   map_town::warps.w,   map_town::warps.count,   nullptr, &town_stage,   nullptr, ATM_CLOUDS, true, map_town::trees, map_town::tree_count },
         { "The Bar",       &map_bar::tilemap,    map_bar::warps.w,    map_bar::warps.count,    &house_track, &interior_stage, nullptr, ATM_SUNBEAMS, false },
         { "Battle Lobby",  &map_lobby::tilemap,  nullptr, 0, &house_track, &interior_stage, nullptr, ATM_NONE, false },
         HOME_MAP("Waffles' House", map_home::warps_waffles),

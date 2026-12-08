@@ -48,6 +48,7 @@ namespace
 
         void spawn_dust(bn::fixed wx, bn::fixed wy, int prio = 1)
         {
+            if(bn::sprite_palettes::available_colors_count() < 32) { return; }
             for(DustPuff& d : _dust)
             {
                 if(d.sprite) { continue; }
@@ -156,12 +157,19 @@ namespace
 
             for(int i = 0; i < npcs.size(); ++i)
             {
-                const int nprio = map_bg_priority(map_id, npcs[i].x.integer(), npcs[i].y.integer() + FEET, npcs[i].level);
-                _npc_shadows[i].set_bg_priority(nprio);
-                _npc_shadows[i].set_position(npcs[i].x - icx, npcs[i].y - icy + 11);
-                if(!frozen && npcs[i].running && ((_tick + i * 5) % 14 == 0))
+                const int sx = npcs[i].x.integer() - icx;
+                const int sy = npcs[i].y.integer() - icy + 11;
+                const bool vis = abs_int(sx) <= 129 && abs_int(sy) <= 89;
+                _npc_shadows[i].set_visible(vis);
+                if(vis)
                 {
-                    spawn_dust(npcs[i].x, npcs[i].y + 12, nprio);
+                    const int nprio = map_bg_priority(map_id, npcs[i].x.integer(), npcs[i].y.integer() + FEET, npcs[i].level);
+                    _npc_shadows[i].set_bg_priority(nprio);
+                    _npc_shadows[i].set_position(sx, sy);
+                    if(!frozen && npcs[i].running && ((_tick + i * 5) % 14 == 0))
+                    {
+                        spawn_dust(npcs[i].x, npcs[i].y + 12, nprio);
+                    }
                 }
             }
 

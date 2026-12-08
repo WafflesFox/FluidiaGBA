@@ -117,32 +117,17 @@ namespace
     template<int W, int H>
     constexpr void apply_stamp(TileGrid<W, H>& m, const Stamp& s)
     {
-        const bool is_bar = s.kind == STAMP_BAR;
-        const int w = stamp_w(s);
-        const int roof = FL_ROOF_BASE + s.color * 6;
-        for(int i = 0; i < w; ++i)
+        const int dx = stamp_door_x(s);
+        const int dy = stamp_door_y(s);
+        const int hw = (s.kind == STAMP_BAR) ? 3 : 1;
+        for(int x = dx - hw; x <= dx + hw; ++x)
         {
-            const int k = (i == 0) ? 0 : ((i == w - 1) ? 2 : 1);
-            put_tile(m, s.x + i, s.y,     FL_GRASS,        roof + k, true);       // roof: drawn in front of the player
-            put_tile(m, s.x + i, s.y + 1, roof + 3 + k,    0,        true);       // eaves
-            put_tile(m, s.x + i, s.y + 2, is_bar ? FL_BAR_WALL : FL_WALL, 0, true);
-            put_tile(m, s.x + i, s.y + 3, FL_GRASS,        0,        false);
+            put_tile(m, x, s.y,     FL_GRASS, 0, false);
+            put_tile(m, x, s.y + 1, FL_GRASS, 0, true);
+            put_tile(m, x, dy,      FL_GRASS, 0, x != dx);
+            put_tile(m, x, dy + 1,  FL_GRASS, 0, false);
         }
-        if(is_bar)
-        {
-            put_tile(m, s.x + 1, s.y + 2, FL_BAR_WINDOW, 0, true);
-            put_tile(m, s.x + 2, s.y + 2, FL_BAR_SIGN,   0, true);
-            put_tile(m, s.x + 3, s.y + 2, FL_DOOR,       0, false);
-            put_tile(m, s.x + 3, s.y + 3, FL_DOORMAT,    0, false);
-            put_tile(m, s.x + 5, s.y + 2, FL_BAR_WINDOW, 0, true);
-        }
-        else
-        {
-            put_tile(m, s.x + 1, s.y + 2, FL_WALL_WINDOW, 0, true);
-            put_tile(m, s.x + 2, s.y + 2, FL_DOOR,        0, false);
-            put_tile(m, s.x + 3, s.y + 2, FL_WALL_WINDOW, 0, true);
-            put_tile(m, s.x + 2, s.y + 3, FL_DOORMAT,     0, false);
-        }
+        put_tile(m, dx, dy + 1, FL_DOORMAT, 0, false);
     }
 
     template<int W, int H, int NS>

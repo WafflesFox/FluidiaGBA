@@ -58,6 +58,8 @@
 #include "bn_sprite_items_ow_fountain.h"
 #include "bn_sprite_items_ow_props.h"
 #include "bn_sprite_items_ow_fence.h"
+#include "bn_sprite_items_ow_houses.h"
+#include "bn_sprite_items_ow_decor.h"
 #include "bn_sprite_items_ow_portraits.h"
 #include "bn_sprite_items_ow_light_glow.h"
 #include "bn_sprite_items_kevin.h"        // Kevin the wolf (tools/gen_assets.py)
