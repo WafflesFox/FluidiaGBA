@@ -14,6 +14,7 @@
 #include "battle_logic.h"
 #include "battle_types.h"
 #include "battle_anim.h"
+#include "character_light.h"
 
 namespace battle
 {
@@ -50,6 +51,7 @@ namespace battle
         int step = 0;
         int anim_timer = 0;
         bn::optional<bn::sprite_palette_ptr> pal;
+        light_fx::CharacterLightLayer rim;                    // rim light edge (dusk / night stages with a light)
         int shown_hp = -1;
         bool on_right = false;                     // the opponent's HUD is on the right
         int hud_dy = 0;                            // the partner's name and health bar sit this many pixels lower than the player's

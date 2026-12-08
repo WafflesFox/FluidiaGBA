@@ -109,6 +109,26 @@
 
             draw_move_effects(index, v, f, move, cam);
 
+            // rim light: a bright 1px edge on the side that faces the stage light (dusk / night only)
+            if(_rim_pal)
+            {
+                int ldx = 0, ldy = 1, strength = 0;
+                const bool rim_ok = !v.is_clone && f.state != ST_KO && !_ko_overlay_hidden &&
+                                    _impact_timer <= 0 && !_impact_live && _fight.fs_freeze_timer <= 0 &&
+                                    _stage->light_x >= 0 && _stage->light_radius > 0;
+                if(rim_ok)
+                {
+                    ldx = int(_stage->light_x) - fx;
+                    ldy = int(_stage->light_y) - (fy - s.body_h / 2);
+                    const int r = int(_stage->light_radius);
+                    const int d2 = ldx * ldx + ldy * ldy;
+                    if(d2 < r * r) { strength = (r * r - d2) * 256 / (r * r); }
+                }
+                v.rim.update(*v.sheet, v.shown_frame, nullptr, *_rim_pal,
+                             v.sprite.x(), v.sprite.y(), 0, v.sprite.z_order(),
+                             false, rim_ok && strength > 20 && v.sprite.visible(), ldx, ldy, strength);
+            }
+
             // the health bar: the green part is squeezed from the right
             if(!v.is_clone && f.hp != v.shown_hp)
             {

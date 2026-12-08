@@ -462,6 +462,14 @@ namespace
 
         end("Alright, let's battle!").tag_as("@fight").act(ACT_BATTLE),
     };
+    constexpr DialogueNode paolo_nodes[] =
+    {
+        line("Huh?", EMO_ANGRY),
+        line("Dialogue Test", EMO_HAPPY),
+        end("Enjoy my unfinished dialogues").save_start("@menu"),
+
+        end("Yep, still unfinished. Come back next year", EMO_SMUG).tag_as("@menu"),
+    };
 }
 
 #endif

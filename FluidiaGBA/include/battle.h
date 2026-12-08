@@ -86,6 +86,7 @@
 #include "bn_sprite_items_fire_beam.h"
 #include "bn_sprite_items_fire_aura.h"
 #include "bn_sprite_items_fire_impact.h"
+#include "bn_sprite_items_ow_light_glow.h"
 
 #include "battle_logic.h"
 #include "net_link.h"
@@ -457,6 +458,7 @@ namespace battle
         bn::optional<bn::sprite_ptr> _chg_back;
         bn::optional<bn::sprite_ptr> _chg_fill;
         bn::optional<bn::sprite_affine_mat_ptr> _chg_mat;
+        bn::optional<bn::sprite_palette_ptr> _rim_pal;      // shared colour of the rim light (made at dusk / night only)
         bn::optional<bn::sprite_ptr> _block_sprites[MAX_BLOCKS];
         bool _block_is_stove[MAX_BLOCKS] = {};
         bn::optional<bn::sprite_ptr> _fs_cart;

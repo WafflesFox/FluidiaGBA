@@ -26,7 +26,7 @@ namespace
         { 480, 128, world_platforms, 2, 0, 0 },
         { { &bn::regular_bg_items::test_bg2, 50 }, { &bn::regular_bg_items::test_bg, 100, true } }, 2,
         nullptr, nullptr,                                  // floor/platform art: default grass + wood
-        &bn::affine_bg_items::battle_top_grass, true, 1, 300, 96, 120,
+        &bn::affine_bg_items::battle_top_grass, true, 1, 300, 96, 120, // light position
     };
     constexpr battle::StageDef world2_stage =
     {

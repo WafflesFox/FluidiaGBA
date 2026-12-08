@@ -89,6 +89,14 @@
             }
             if(_partner) { _views[2] = FighterView(*_partner, false, _partner->name, text, true, _use_tint ? 2 : 0); }
             if(_enemy_partner) { _views[3] = FighterView(*_enemy_partner, true, _enemy_partner->name, text, true, _use_tint ? 1 : 0); }
+            // rim light: only at dusk / night, on stages that have a light, and only if the palette pool has room
+            // (keep ~80 colours free so water / shadow clones can still get their own palettes)
+            if(!_rim_pal && _tod != 0 && _stage->light_x >= 0 && _stage->light_radius > 0 &&
+               bn::sprite_palettes::available_colors_count() >= 80)
+            {
+                _rim_pal = bn::sprite_palette_ptr::create_new(bn::sprite_items::ow_light_glow.palette_item());
+                _rim_pal->set_color(1, bn::color(31, 26, 8));
+            }
             if(_ko_overlay_hidden) { return; }
 
             for(int k = 0; k < MAX_PROJECTILES; ++k) { _label[k].clear(); _label_id[k] = -1; }
@@ -242,6 +250,7 @@
             _dbg_box.clear();
             _dbg_text.clear();
             for(int i = 0; i < MAX_FIGHTERS; ++i) { _views[i].reset(); }
+            _rim_pal.reset();
             _chg_back.reset();
             _chg_fill.reset();
             _chg_mat.reset();
