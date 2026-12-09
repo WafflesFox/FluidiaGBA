@@ -22,12 +22,12 @@ namespace
     constexpr NpcDef npc_defs[] =
     {
         //  name        sprite                     map               x         y        wander  traits                           nodes        start fight          portrait home_map
-        { "Filip:",    &bn::sprite_items::snep,    MAP_HOME_FILIP,   8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT,                   snep_nodes,   0, &snep_fighter,   P, MAP_HOME_FILIP },
-        { "Waffles:",  &bn::sprite_items::waffle,  MAP_HOME_WAFFLES, 8*T+8,  6*T+8,   40*T, TRAIT_PLAYFUL | TRAIT_INTROVERT,   fox_nodes,    0, &waffle_fighter, P, MAP_HOME_WAFFLES },
-        { "Umbreon:",  &bn::sprite_items::umbreon, MAP_HOME_UMBREON, 8*T+8,  6*T+8,   30*T, TRAIT_LAZY | TRAIT_WALKER,         umb_nodes,    0, &umb_fighter,    P, MAP_HOME_UMBREON },
-        { "Harue: ",   &bn::sprite_items::harue,   MAP_HOME_HARUE,   8*T+8,  6*T+8,   30*T, TRAIT_EXTROVERT,                   harue_nodes,  0, &har_fighter,    P, MAP_HOME_HARUE },
-        { "Dain: ",    &bn::sprite_items::dain,    MAP_HOME_DAIN,    8*T+8,  6*T+8,   30*T, TRAIT_INTROVERT,                   dain_nodes,   0, &dain_fighter,   P, MAP_HOME_DAIN },
-        { "Rodgey: ",  &bn::sprite_items::rodgey,  MAP_HOME_RODGEY,  8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL,   rodgey_nodes, 0, &rodgey_fighter, P, MAP_HOME_RODGEY },
+        { "Filip:",    &bn::sprite_items::snep,    MAP_HOME_FILIP,   8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT,                   snep_nodes,   0, &snep_fighter,   P, MAP_HOME_FILIP, "Oh! Did I win? I wasn't even trying that hard... okay, maybe a little. Rest up!" },
+        { "Waffles:",  &bn::sprite_items::waffle,  MAP_HOME_WAFFLES, 8*T+8,  6*T+8,   40*T, TRAIT_PLAYFUL | TRAIT_INTROVERT,   fox_nodes,    0, &waffle_fighter, P, MAP_HOME_WAFFLES, "Aww, did that hurt? Sorry sorry! I'll go easier next time, promise!" },
+        { "Umbreon:",  &bn::sprite_items::umbreon, MAP_HOME_UMBREON, 8*T+8,  6*T+8,   30*T, TRAIT_LAZY | TRAIT_WALKER,         umb_nodes,    0, &umb_fighter,    P, MAP_HOME_UMBREON, "...Zzz. Oh, it's over already? Get some rest. You'll need it." },
+        { "Harue: ",   &bn::sprite_items::harue,   MAP_HOME_HARUE,   8*T+8,  6*T+8,   30*T, TRAIT_EXTROVERT,                   harue_nodes,  0, &har_fighter,    P, MAP_HOME_HARUE, "Don't give up now! A good fighter learns something from every loss." },
+        { "Dain: ",    &bn::sprite_items::dain,    MAP_HOME_DAIN,    8*T+8,  6*T+8,   30*T, TRAIT_INTROVERT,                   dain_nodes,   0, &dain_fighter,   P, MAP_HOME_DAIN, "Hmph. Too slow. Train harder and come back when you're ready." },
+        { "Rodgey: ",  &bn::sprite_items::rodgey,  MAP_HOME_RODGEY,  8*T+8,  6*T+8,   40*T, TRAIT_EXTROVERT | TRAIT_PLAYFUL,   rodgey_nodes, 0, &rodgey_fighter, P, MAP_HOME_RODGEY, "HAHA! Did you see that?! I'm unstoppable! Wanna go again?!" },
         { "Shuchi: ",  &bn::sprite_items::shuchi,  MAP_BAR,          8*T+8,  4*T+8,   0,    TRAIT_LAZY,                        shuchi_nodes, 0, nullptr,         P },
         { "Dhenzel: ", &bn::sprite_items::dhenzel, MAP_HOME_DHENZEL, 8*T+8,  6*T+8,   30*T, TRAIT_EXTROVERT,                   dhenzel_nodes,0, nullptr,         P, MAP_HOME_DHENZEL },
         { "Paolo: ",   &bn::sprite_items::jerknpc, MAP_BAR,          7*T+8,  7*T+4,   0,    TRAIT_INTROVERT,                   paolo_nodes,  0, nullptr,         P },

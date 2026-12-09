@@ -48,6 +48,7 @@
 #include "bn_regular_bg_items_ow_sunbeams.h"
 #include "bn_sprite_items_black_block.h"   // solid black 64x64, used by the screen transition
 #include "phone.h"
+#include "bn_sprite_items_fl_crack.h"      // the defeat cutscene's crack (tools/gen_assets.py)
 #include "battle.h"
 #include "battle_moves.h"
 #include "net_link.h"

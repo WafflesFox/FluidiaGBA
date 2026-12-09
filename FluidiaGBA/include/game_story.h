@@ -101,7 +101,8 @@ namespace
     constexpr CsStep cs_if_flag(int flag, int label)                  { return CsStep{ CS_IF_FLAG, flag, label }; }
     constexpr CsStep cs_jump(int label)                               { return CsStep{ CS_JUMP, label }; }
     constexpr CsStep cs_label(int label)                              { return CsStep{ CS_LABEL, label }; }
-    constexpr CsStep cs_battle(int battle_id)                         { return CsStep{ CS_BATTLE, battle_id }; }
+    // retry_label: where the cutscene goes if the player LOSES and picks "Yes, try again" (you put them back before the fight; see Kevin below). -1 = just carry on.
+    constexpr CsStep cs_battle(int battle_id, int retry_label = -1)   { return CsStep{ CS_BATTLE, battle_id, retry_label }; }
     // hands the controls to the PLAYER until they get within `radius` pixels of tile (tx, ty); then the scene carries on
     constexpr CsStep cs_free_walk(int tx, int ty, int radius = 24)  { return CsStep{ CS_FREE, tx, ty, radius }; }
     constexpr CsStep cs_follow(int npc, bool on)                      { return CsStep{ CS_FOLLOW, npc, on }; }
@@ -279,14 +280,13 @@ namespace
         trig_hp(0, 80, "Kevin", "Daw whats gotta hurt, fox"),
         trig_hp(0, 50, "Kevin", "Give up yet?"),
         trig_win("Kevin", "Ahh... not bad fox, everything you did... barely hurts... fahah... therefore I wont invite you to my pack! You're a weakling! Always! And I will be back. I WILL BE BACK!!!"),
-        trig_lose("Kevin", "I dont blame you, nobody can beat the great Kevin, i am literally the alpha!"),
     };
     StepScript kevin_script(kevin_steps, sizeof(kevin_steps) / sizeof(Step), kevin_triggers, sizeof(kevin_triggers) / sizeof(Trigger));
 
     // ================================================================================================
     // THE LIST OF SCRIPTED FIGHTS. cs_battle(BT_...) starts one.
     //   foe = who you fight, stage_map = the map whose battle stage is used, script = the BattleScript,
-    //   bystander = an NPC sprite that wanders on the stage (Waffles teaching), retry_on_loss = GAME OVER -> try again
+    //   bystander = an NPC sprite that wanders on the stage, partner = fights beside you, defeat_who/defeat_line = the GAME OVER screen text
     // ================================================================================================
     enum StoryBattleId { BT_TUTORIAL, BT_KEVIN, BT_COUNT };
     struct StoryBattle
@@ -295,13 +295,14 @@ namespace
         int stage_map;
         BattleScript* script;
         const bn::sprite_item* bystander;    // an NPC that wanders on the stage (not used: Waffles is the partner now)
-        bool retry_on_loss;
+        const char* defeat_who;     // shown on the GAME OVER screen (nullptr line = no defeat cutscene)
+        const char* defeat_line;
         const battle::FighterDef* partner;   // fights beside you (fighter 2); its AI is whatever the script says
     };
     constexpr StoryBattle story_battles[BT_COUNT] =
     {
-        { &dummy_fighter, MAP_FOREST, &tutorial_script, nullptr, false, &waffle_fighter },
-        { &kevin_fighter, MAP_FOREST, &kevin_script,    nullptr, true,  nullptr },
+        { &dummy_fighter, MAP_FOREST, &tutorial_script, nullptr, nullptr, nullptr, &waffle_fighter },
+        { &kevin_fighter, MAP_FOREST, &kevin_script,    nullptr, "Kevin", "I dont blame you, nobody can beat the great Kevin, i am literally the alpha!", nullptr },
     };
 }
 
@@ -336,15 +337,16 @@ namespace
         return word[i] == 0 && g_profile.name[i] == 0;
     }
     // labels used by cutscene_intro below
-    enum { L_NAME_WAFFLES = 10, L_NAME_ODD, L_NAME_BAD, L_NAME_MASH, L_NAME_OK, L_NO_TUTORIAL, L_AFTER_TUTORIAL, L_KEVIN };
+    enum { L_NAME_WAFFLES = 10, L_NAME_ODD, L_NAME_BAD, L_NAME_MASH, L_NAME_OK, L_NO_TUTORIAL, L_AFTER_TUTORIAL, L_KEVIN_FIGHT, L_KEVIN_RETRY, L_AFTER_KEVIN };
 
     int react_to_name(CsCtx&)
     {
         if(name_is("waffles")) { return L_NAME_WAFFLES; }
-        static const char* const bad[] = { "fuck", "shit", "bitch", "dick", "cock", "pussy", "penis", "vagina", "porn", "slut", "whore", "rape", "cum", "faggot", "satan", "666"};
+        static const char* const bad[] = { "fuck", "shit", "bitch", "dick", "cock", "pussy", "penis", "vagina", "porn", "slut", "whore", "rape", "cum" };
         for(const char* w : bad) { if(name_has(w)) { return L_NAME_BAD; } }
-        static const char* const odd[] = { "poop", "butt", "fart", "pee", "booty", "sus", "tungtung" };
+        static const char* const odd[] = { "poop", "butt", "fart", "pee", "booty", "sus" };
         for(const char* w : odd) { if(name_has(w)) { return L_NAME_ODD; } }
+        // keyboard mash: 5+ letters in a row without a vowel, or 4+ of the same letter
         int run = 0, same = 1;
         const char* n = g_profile.name;
         for(int i = 0; n[i]; ++i)
@@ -374,14 +376,14 @@ namespace
         cs_say("", "Who knows that kind of effect this will bring to our people. We just gotta wait.. And... (wake up) see... (wake up)"),
         cs_fade(false), cs_music(1),
         cs_say("Waffles:", "WAKE UPPPPPPPPPPPP", EMO_SHOCK),
-        cs_say("???:", "Huh?\?!, ugh, what happened... where am I? Who are you?", EMO_SHOCK),
+        cs_say("@player:", "Huh?\?!, ugh, what happened... where am I? Who are you?", EMO_SHOCK),
         cs_say("Waffles:", "I'm so sorry for waking you up, but I've never seen you before and it's just so strange to find you lying down in the middle of the forest.", EMO_SAD),
         cs_say("Waffles:", "Im Waffles! The Fox, who might you be?", EMO_HAPPY),
-        cs_say("???:", "W-waffles... i-im, I don't know, I dont remember my name"),
+        cs_say("@player:", "W-waffles... i-im, I don't know, I dont remember my name"),
         cs_say("Waffles:", "That is strange, i mean considering that you have been lying on the ground in the middle of the forest, i guess its expected that you'll have.. Uhm Some sort of memory loss..."),
-        cs_say("???:", "Well, i cant remember anything at all so maybe yeah.."),
+        cs_say("@player:", "Well, i cant remember anything at all so maybe yeah.."),
         cs_say("Waffles:", "Well, you can think of a temporary name you can have for now until your Memory returns! How bout that?", EMO_HAPPY),
-        cs_say("???:", "Yeah. hmm lets see"),
+        cs_say("@player:", "Yeah. hmm lets see"),
         cs_name(),                                       // the keyboard. Elliot is the default name.
         cs_call(react_to_name),                          // returns the label to jump to (see react_to_name)
 
@@ -456,7 +458,16 @@ namespace
         cs_say("Kevin:", "pfft, Kevin does not need to know the name of weaklings, even tho I am looking for a pack, there's nothing about you that Screams pack", EMO_SMUG),
         cs_say("@player:", "...."),
         cs_say("Kevin:", "Although, Since you're new, I guess i cant judge by just how you look tsk, so SHOW ME WHAT YOU GOT", EMO_ANGRY),
-        cs_battle(BT_KEVIN),
+        cs_label(L_KEVIN_FIGHT),
+        cs_battle(BT_KEVIN, L_KEVIN_RETRY),
+        cs_jump(L_AFTER_KEVIN),
+        // ---- the player lost and chose "Yes": back to just before the fight. You can even walk away; Kevin waits. ----
+        cs_label(L_KEVIN_RETRY),
+        cs_place(A_PLAYER, 23, 19, RIGHT),
+        cs_free_walk(28, 19, 46),
+        cs_say("Kevin:", "Oh, you came back? Heh. Come on then, SHOW ME AGAIN!", EMO_SMUG),
+        cs_jump(L_KEVIN_FIGHT),
+        cs_label(L_AFTER_KEVIN),
         cs_flag(SF_KEVIN_BEATEN),
         cs_say("Kevin:", "Ugh, Wolf away!", EMO_ANGRY),
         cs_walk(A_TEMP(1), 31, 17, true),

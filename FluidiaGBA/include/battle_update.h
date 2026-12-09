@@ -367,7 +367,8 @@
                         if(_replay_mode == RP_NONE) { _rep_rec.finalize(_fight.winner); }
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
-                        _phase = _script ? PH_SCRIPT_END : PH_RESULT;
+                        _phase = Phase(after_fight_phase());
+                        _df_t = 0; _df_stage = 0;
                         _timer = RESULT_FRAMES;
                     }
                     break;
@@ -377,8 +378,13 @@
                     if(script_end_frame(text)) { return; }
                     _banner.clear();
                     _float_text.clear();
-                    _phase = PH_RESULT;
+                    _phase = (_defeat_cine && _result < 0) ? PH_DEFEAT : PH_RESULT;
+                    _df_t = 0; _df_stage = 0;
                     break;
+
+                case PH_DEFEAT:
+                    if(defeat_frame(text)) { df_start_closing(); }
+                    return;
 
                 case PH_DEBUG_MENU:
                     update_debug_menu(text);
@@ -415,7 +421,8 @@
                         if(_replay_mode == RP_NONE) { _rep_rec.finalize(_fight.winner); }
                         const int me_idx = _net ? _local_idx : ((_debug_enabled && _fight.debug_ai_target == 0) ? 1 : 0);
                         _result = (_fight.winner == me_idx) ? 1 : -1;
-                        _phase = _script ? PH_SCRIPT_END : PH_RESULT;
+                        _phase = Phase(after_fight_phase());
+                        _df_t = 0; _df_stage = 0;
                         _timer = RESULT_FRAMES;
                     }
                     else
@@ -632,12 +639,14 @@
                         return;
                     }
                     move_blocks();
+                    if(_defeat_cine && _result < 0 && _df_t > 0) { return; }       // (the defeat cutscene: don't draw the old scene back in)
                     break;
 
                 default:
                     return;
             }
 
+            update_dmg_nums();
             draw(text);
             impact_post_draw();
         }

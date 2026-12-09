@@ -75,6 +75,7 @@
 #include "bn_affine_bg_item.h"
 #include "bn_affine_bg_ptr.h"
 #include "bn_rect_window.h"
+#include "bn_rect_window_boundaries_hbe_ptr.h"
 #include "bn_window.h"
 #include "bn_affine_bg_pa_register_hbe_ptr.h"
 #include "bn_affine_bg_dx_register_hbe_ptr.h"
@@ -108,6 +109,8 @@ namespace battle
         BN_DATA_EWRAM int16_t floor_pa_buf[bn::display::height()] = {};
         BN_DATA_EWRAM int floor_dx_buf[bn::display::height()] = {};
         BN_DATA_EWRAM int floor_dy_buf[bn::display::height()] = {};
+        BN_DATA_EWRAM bn::fixed df_bg_buf[3][bn::display::height()];                       // the defeat cutscene: strips of the stage sliding away
+        BN_DATA_EWRAM bn::pair<bn::fixed, bn::fixed> df_win_buf[bn::display::height()];
         BN_DATA_EWRAM bn::fixed fs_slice_x_buf[bn::display::height()];
         BN_DATA_EWRAM bn::fixed fs_slice_y_buf[bn::display::height()];
     }
@@ -120,6 +123,10 @@ namespace battle
         // ---- scripted fights (battle_script.h): call before start(). nullptr = a normal fight ----
         void set_script(BattleScript* script) { _script = script; _sctx = ScriptCtx(); _dlg_open = false; _script_started = false; }
         void set_fs_locked(bool locked) { _fs_locked = locked; }
+        // the defeat cutscene (battle_defeat.h): who beat the player + what they say on the GAME OVER screen. line = nullptr switches it off.
+        void set_defeat_cinematic(const char* who, const char* line) { _defeat_cine = line != nullptr; _defeat_who = who; _defeat_line = line; _defeat_yes = false; }
+        bool defeat_cinematic() const { return _defeat_cine; }
+        bool defeat_retry() const { return _defeat_yes; }       // after a lost fight: the player chose "Yes, try again" 
         unsigned events = 0;                       // EV_... flags of the frame that just ran
 
         bool active() const { return _phase != PH_OFF; }
@@ -128,7 +135,7 @@ namespace battle
         int result() const { return _result; }
         bool in_result() const
         {
-            return _phase == PH_RESULT || _phase == PH_CLOSING ||
+            return _phase == PH_RESULT || _phase == PH_CLOSING || _phase == PH_DEFEAT ||
                    _phase == PH_HL_WIPE_IN || _phase == PH_HL_PREP ||
                    _phase == PH_HL_WIPE_OUT || _phase == PH_SAVE_PROMPT;
         }
@@ -297,7 +304,7 @@ namespace battle
         }
 
     private:
-        enum Phase { PH_OFF, PH_SCRIPT_END, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING, PH_DEBUG_MENU, PH_NET_SYNC, PH_HL_WIPE_IN, PH_HL_PREP, PH_HL_OPEN, PH_HL_WIPE_OUT, PH_SAVE_PROMPT };
+        enum Phase { PH_OFF, PH_SCRIPT_END, PH_DEFEAT, PH_SETUP, PH_OPENING, PH_READY, PH_FIGHT, PH_FS_ENTER, PH_FS_CUTSCENE, PH_FS_EXIT, PH_RESULT, PH_CLOSING, PH_DEBUG_MENU, PH_NET_SYNC, PH_HL_WIPE_IN, PH_HL_PREP, PH_HL_OPEN, PH_HL_WIPE_OUT, PH_SAVE_PROMPT };
         enum ReplayMode { RP_NONE = 0, RP_PLAY_HIGHLIGHT, RP_PLAY_SAVED };
 
         // ================================================================================
@@ -403,11 +410,35 @@ namespace battle
         bn::vector<bn::sprite_ptr, 56> _float_text;
         int _float_timer = 0;
         int _dlg_page = 0, _dlg_pages = 1, _dlg_lines = 0;
+        bool _defeat_cine = false, _defeat_yes = false;
+        const char* _defeat_who = nullptr;
+        const char* _defeat_line = nullptr;
+        int _df_t = 0, _df_stage = 0, _df_choice = 0, _df_reveal = 0, _df_tick = 0, _df_total = 0, _df_lines = 0;
+        int _df_start[4] = {}, _df_len[4] = {};
+        char _df_name[24] = {};
+        bn::optional<bn::color> _df_saved_color;     // the backdrop colour before the void (put back when the cutscene ends)
+        bn::vector<bn::sprite_ptr, 12> _df_crack;
+        bn::vector<bn::sprite_ptr, 12> _df_title;
+        bn::fixed _df_title_x[12] = {};
+        bn::vector<bn::sprite_ptr, 110> _df_text;
+        bn::vector<bn::sprite_ptr, 2> _df_cursor;
+        int8_t _df_cmap[128] = {};                       // for the typed-out line: which sprite is letter n
+        bool _df_cmap_ok = false;
+        bn::optional<bn::regular_bg_position_hbe_ptr> _df_bg_hbe[3];
+        bn::optional<bn::rect_window_boundaries_hbe_ptr> _df_win_hbe;
+        struct DmgNum { bn::vector<bn::sprite_ptr, 5> spr; int life = 0; bn::fixed vy = 0; };
+        DmgNum _dnums[4];
+        int _dnum_prev[MAX_FIGHTERS] = {};
+        bool _dnum_ready = false;
+        int _dnum_seq = 0;
+        bn::optional<bn::sprite_palette_ptr> _dnum_pal;
         bool _dlg_pause = false;
         int _dlg_reveal = 0, _dlg_tick = 0, _dlg_hold = 0;
         unsigned _act_prev[MAX_FIGHTERS] = {};
         int _dlg_start[12] = {}, _dlg_len[12] = {};
         #include "battle_script_run.h"
+        #include "battle_defeat.h"
+        #include "battle_numbers.h"
         const FighterDef* _player = nullptr;
         const FighterDef* _enemy = nullptr;
         const FighterDef* _partner = nullptr;

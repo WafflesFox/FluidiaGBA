@@ -268,6 +268,7 @@ namespace
         const battle::FighterDef* fight = nullptr;
         const bn::sprite_item* portrait = &bn::sprite_items::ow_portraits;
         int home_map = -1;      // >= 0: this NPC lives in that house and wanders in and out of it (see game_roam.h)
+        const char* defeat_line = "Uh, sorry";
     };
 
     // ---- DIALOGUES ----

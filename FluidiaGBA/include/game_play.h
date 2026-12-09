@@ -268,6 +268,7 @@ namespace
         auto prep_battle = [&](bool story_rules)
         {
             battle_ui.set_script(nullptr);
+            battle_ui.set_defeat_cinematic(nullptr, nullptr);
             battle_ui.set_fs_locked(story_rules && !has_flag(SF_FINAL_SMASH_OPEN));
             battle::g_player_recolor = story_rules ? battle_player_recolor : nullptr;
             battle::g_player_name = g_profile.name;
@@ -325,6 +326,7 @@ namespace
 
                 if(!battle_ui.active())                                 // it just ended: the black blocks cover the screen again
                 {
+                    if(battle_ui.result() < 0 && battle_ui.defeat_cinematic() && !battle_ui.defeat_retry()) { bn::core::reset(); }    // GAME OVER -> "No": back to the title
                     music.update();
                     bn::core::update();
                     ow_fx.setup(current_map);
@@ -910,6 +912,7 @@ namespace
                         }
                         battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, map_night_affected(current_map) ? current_tod() : 0);
                         prep_battle(mode != MODE_LOBBY);
+                        if(mode != MODE_LOBBY) { battle_ui.set_defeat_cinematic(foe.name, foe.defeat_line ? foe.defeat_line : "...Better luck next time."); }
                         battle_ui.start(waffle_fighter, *foe.fight, map_stage(current_map), blocks, text, unsigned(random_int(60000) + 1), partner, buff, bystander, debug_mode, nullptr, -1, &waffle_fighter);
                         if(debug_mode) { battle_ui.set_cpu_skill(cpu_skill); }
                         battle_npc = -1;

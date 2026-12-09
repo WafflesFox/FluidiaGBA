@@ -253,154 +253,50 @@
             cs_open_box();
             cs_show_portrait(who, emotion);
             cs_text.set_left_alignment();
-            // for(int p = 0; p < pages; ++p)
-            // {
-            //     int page_chars = 0;
-            //     for(int l = 0; l < CHAT_LINES_PER_PAGE; ++l) { const int k = p * CHAT_LINES_PER_PAGE + l; if(k < n) { page_chars += lines[k].len; } }
-            //     int reveal = 0, tick = 0;
-            //     bool drawn_done = false;
-            //     while(true)
-            //     {
-            //         if(reveal < page_chars)
-            //         {
-            //             if(bn::keypad::a_pressed() || bn::keypad::b_pressed()) { reveal = page_chars; }
-            //             else
-            //             {
-            //                 ++reveal;
-            //                 if(++tick % 3 == 0) { bn::sound_items::pick.play(bn::fixed(0.25)); }
-            //             }
-            //         }
-            //         if(reveal < page_chars || !drawn_done)
-            //         {
-            //             drawn_done = reveal >= page_chars;
-            //             cs_lines.clear();
-            //             cs_text.set_left_alignment();
-            //             if(!name.empty()) { cs_text.generate(-112, 39, name, cs_lines); }
-            //             int rem = reveal;
-            //             for(int l = 0; l < CHAT_LINES_PER_PAGE && rem > 0; ++l)
-            //             {
-            //                 const int k = p * CHAT_LINES_PER_PAGE + l;
-            //                 if(k >= n) { break; }
-            //                 const int c = rem < lines[k].len ? rem : lines[k].len;
-            //                 rem -= c;
-            //                 if(c > 0) { cs_text.generate(-112, 49 + l * 10, bn::string_view(lines[k].text, c), cs_lines); }
-            //             }
-            //             if(drawn_done)
-            //             {
-            //                 cs_text.set_right_alignment();
-            //                 cs_text.generate(114, 72, "v", cs_lines);
-            //                 cs_text.set_left_alignment();
-            //             }
-            //             cs_tick(false, false);
-            //             continue;
-            //         }
-            //         cs_tick(false, false);
-            //         if(bn::keypad::a_pressed() || bn::keypad::b_pressed()) { sfx(1); break; }
-            //     }
-            // }
             for(int p = 0; p < pages; ++p)
             {
                 int page_chars = 0;
-                int first_line = p * CHAT_LINES_PER_PAGE;
-
-                for(int l = 0; l < CHAT_LINES_PER_PAGE; ++l)
-                {
-                    int k = first_line + l;
-                    if(k < n)
-                    {
-                        page_chars += lines[k].len;
-                    }
-                }
-
-                int reveal_chars = 0;
-                int type_tick = 0;
-
-                auto draw_page = [&]()
-                {
-                    cs_lines.clear();
-                    cs_text.set_left_alignment();
-
-                    if(!name.empty())
-                    {
-                        cs_text.generate(-108, 31, name, cs_lines);
-                    }
-
-                    int remaining = reveal_chars;
-
-                    for(int l = 0; l < CHAT_LINES_PER_PAGE && remaining > 0; ++l)
-                    {
-                        int k = first_line + l;
-                        if(k >= n)
-                        {
-                            break;
-                        }
-
-                        char buf[CHAT_MAX_CHARS + 2];
-                        int chars = 0;
-
-                        while(lines[k].text[chars] != 0 &&
-                            chars < remaining &&
-                            chars <= CHAT_MAX_CHARS)
-                        {
-                            buf[chars] = lines[k].text[chars];
-                            ++chars;
-                        }
-
-                        buf[chars] = 0;
-                        remaining -= chars;
-
-                        if(chars > 0)
-                        {
-                            cs_text.generate(
-                                -108,
-                                43 + l * 12,
-                                buf,
-                                cs_lines);
-                        }
-                    }
-
-                    if(p + 1 < pages && reveal_chars >= page_chars)
-                    {
-                        cs_text.generate(106, 70, "v", cs_lines);
-                    }
-                };
-
-                draw_page();
-
-                // Reveal the text one character at a time.
-                while(reveal_chars < page_chars)
-                {
-                    cs_tick(false, false);
-
-                    if(bn::keypad::a_pressed() || bn::keypad::b_pressed())
-                    {
-                        reveal_chars = page_chars;
-                        draw_page();
-                        sfx(1);
-                        break;
-                    }
-
-                    ++reveal_chars;
-                    ++type_tick;
-
-                    if(type_tick % 3 == 0)
-                    {
-                        bn::sound_items::pick.play(bn::fixed(0.25));
-                    }
-
-                    draw_page();
-                }
-
-                // Wait for A/B after the text is fully visible.
+                for(int l = 0; l < CHAT_LINES_PER_PAGE; ++l) { const int k = p * CHAT_LINES_PER_PAGE + l; if(k < n) { page_chars += lines[k].len; } }
+                cs_tick(false, false);        // (let the A press that closed the last box expire, or this page would skip its typing)
+                int reveal = 0, tick = 0;
+                bool drawn_done = false;
                 while(true)
                 {
-                    cs_tick(false, false);
-
-                    if(bn::keypad::a_pressed() || bn::keypad::b_pressed())
+                    if(reveal < page_chars)
                     {
-                        sfx(1);
-                        break;
+                        if(bn::keypad::a_pressed() || bn::keypad::b_pressed()) { reveal = page_chars; }
+                        else
+                        {
+                            ++reveal;
+                            if(++tick % 3 == 0) { bn::sound_items::pick.play(bn::fixed(0.25)); }
+                        }
                     }
+                    if(reveal < page_chars || !drawn_done)
+                    {
+                        drawn_done = reveal >= page_chars;
+                        cs_lines.clear();
+                        cs_text.set_left_alignment();
+                        if(!name.empty()) { cs_text.generate(-112, 39, name, cs_lines); }
+                        int rem = reveal;
+                        for(int l = 0; l < CHAT_LINES_PER_PAGE && rem > 0; ++l)
+                        {
+                            const int k = p * CHAT_LINES_PER_PAGE + l;
+                            if(k >= n) { break; }
+                            const int c = rem < lines[k].len ? rem : lines[k].len;
+                            rem -= c;
+                            if(c > 0) { cs_text.generate(-112, 49 + l * 10, bn::string_view(lines[k].text, c), cs_lines); }
+                        }
+                        if(drawn_done)
+                        {
+                            cs_text.set_right_alignment();
+                            cs_text.generate(114, 72, "v", cs_lines);
+                            cs_text.set_left_alignment();
+                        }
+                        cs_tick(false, false);
+                        continue;
+                    }
+                    cs_tick(false, false);
+                    if(bn::keypad::a_pressed() || bn::keypad::b_pressed()) { sfx(1); break; }
                 }
             }
             cs_lines.clear();
@@ -547,48 +443,34 @@
                 cs_free_ow();
             }
             int result = 0;
-            while(true)
+            play_battle_music(music, sb.stage_map);
+            battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, 0);
+            battle::g_player_recolor = battle_player_recolor;
+            battle::g_player_name = g_profile.name;
+            battle_ui.set_script(sb.script);
+            battle_ui.set_fs_locked(!has_flag(SF_FINAL_SMASH_OPEN));
+            battle_ui.set_defeat_cinematic(sb.defeat_who, sb.defeat_line);       // losing = the GAME OVER cutscene
+            battle_ui.start(waffle_fighter, *sb.foe, map_stage(sb.stage_map), cs_blocks, text, unsigned(random_int(60000) + 1),
+                            sb.partner, battle::Buff(), sb.bystander, false, nullptr, -1, &waffle_fighter);
+            while(battle_ui.active())
             {
-                play_battle_music(music, sb.stage_map);
-                battle_ui.set_options(phone_ui.settings().battle_3d, phone_ui.settings().battle_tint, 0);
-                battle::g_player_recolor = battle_player_recolor;
-                battle::g_player_name = g_profile.name;
-                battle_ui.set_script(sb.script);
-                battle_ui.set_fs_locked(!has_flag(SF_FINAL_SMASH_OPEN));
-                battle_ui.start(waffle_fighter, *sb.foe, map_stage(sb.stage_map), cs_blocks, text, unsigned(random_int(60000) + 1),
-                                sb.partner, battle::Buff(), sb.bystander, false, nullptr, -1, &waffle_fighter);
-                while(battle_ui.active())
+                battle_ui.update(text);
+                if(battle_ui.active() && battle_ui.in_result()) { music.stop(); }
+                else if(battle_ui.active() && map_def(sb.stage_map).btl_music == nullptr)
                 {
-                    battle_ui.update(text);
-                    if(battle_ui.active() && battle_ui.in_result()) { music.stop(); }
-                    else if(battle_ui.active() && map_def(sb.stage_map).btl_music == nullptr)
-                    {
-                        const int mood = battle_ui.music_mood();
-                        if(mood == 1)      { music.switch_xm_smooth(bn::music_items::battle_winning, BATTLE_WINNING_ORDERS); }
-                        else if(mood == 2) { music.switch_xm_smooth(bn::music_items::battle_losing,  BATTLE_LOSING_ORDERS);  }
-                        else               { music.switch_xm_smooth(bn::music_items::battle_normal,  BATTLE_NORMAL_ORDERS);  }
-                    }
-                    cs_battle_sfx();
-                    music.update();
-                    bn::core::update();
+                    const int mood = battle_ui.music_mood();
+                    if(mood == 1)      { music.switch_xm_smooth(bn::music_items::battle_winning, BATTLE_WINNING_ORDERS); }
+                    else if(mood == 2) { music.switch_xm_smooth(bn::music_items::battle_losing,  BATTLE_LOSING_ORDERS);  }
+                    else               { music.switch_xm_smooth(bn::music_items::battle_normal,  BATTLE_NORMAL_ORDERS);  }
                 }
-                result = battle_ui.result();
-                battle_ui.release_blocks(cs_blocks);           // the blocks cover the screen again
-                move_blocks(cs_blocks, RIGHT, 0);
-                if(result < 0 && sb.retry_on_loss)
-                {
-                    music.stop();
-                    bn::vector<bn::sprite_ptr, 40> go;
-                    cs_text.set_center_alignment();
-                    cs_text.generate(0, -10, "GAME OVER", go);
-                    enlarge(go, -10, 2);
-                    cs_text.generate(0, 24, "Press A to try again", go);
-                    while(!bn::keypad::a_pressed()) { music.update(); bn::core::update(); }
-                    sfx(1);
-                    continue;
-                }
-                break;
+                cs_battle_sfx();
+                music.update();
+                bn::core::update();
             }
+            result = battle_ui.result();
+            battle_ui.release_blocks(cs_blocks);               // the blocks cover the screen again
+            move_blocks(cs_blocks, RIGHT, 0);
+            if(result < 0 && battle_ui.defeat_cinematic() && !battle_ui.defeat_retry()) { bn::core::reset(); }     // "No": back to the title
             battle_ui.set_script(nullptr);
             battle::g_player_recolor = nullptr;
             music.stop();
@@ -739,7 +621,10 @@
                     case CS_IF_FLAG: if(has_flag(s.a))  { pc = find_label(s.b); } break;
                     case CS_JUMP:    pc = find_label(s.a); break;
                     case CS_LABEL:   break;
-                    case CS_BATTLE:  cs_ctx.battle_result = cs_run_battle(s.a); break;
+                    case CS_BATTLE:
+                        cs_ctx.battle_result = cs_run_battle(s.a);
+                        if(cs_ctx.battle_result < 0 && s.b >= 0) { pc = find_label(s.b); }      // lost + "Yes": back to just before the fight
+                        break;
                     case CS_FREE: cs_free_walk_run(s.a, s.b, s.c); break;
                     case CS_FOLLOW:
                         if(s.b != 0 && s.a >= 0 && s.a < npc_count) { cs_scripted[s.a] = false; }   // followers run their own AI again
